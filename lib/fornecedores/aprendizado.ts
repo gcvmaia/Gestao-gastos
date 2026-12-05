@@ -18,20 +18,20 @@ type CategorizacaoAplicada = {
  * fornecedor, marca as transações como confirmadas, e propaga sugestão pra
  * outras transações pendentes/sugeridas compatíveis.
  */
-export function categorizarTransacoes({
+export async function categorizarTransacoes({
   transacaoIds,
   fornecedorId,
   categoriaId,
   subcategoriaId,
 }: CategorizacaoAplicada) {
-  db.transaction((tx) => {
-    const transacoes = tx
+  await db.transaction(async (tx) => {
+    const transacoes = await tx
       .select()
       .from(schema.extratoTransacoes)
       .where(inArray(schema.extratoTransacoes.id, transacaoIds))
       .all();
 
-    const variacoesExistentes = tx
+    const variacoesExistentes = await tx
       .select()
       .from(schema.fornecedorVariacoes)
       .where(eq(schema.fornecedorVariacoes.fornecedorId, fornecedorId))
@@ -43,7 +43,7 @@ export function categorizarTransacoes({
     for (const transacao of transacoes) {
       const normalizada = normalizarTexto(transacao.descricaoBruta);
       if (normalizada && !normalizadasExistentes.has(normalizada)) {
-        tx.insert(schema.fornecedorVariacoes)
+        await tx.insert(schema.fornecedorVariacoes)
           .values({
             id: randomUUID(),
             fornecedorId,
@@ -53,7 +53,7 @@ export function categorizarTransacoes({
         normalizadasExistentes.add(normalizada);
       }
 
-      tx.update(schema.extratoTransacoes)
+      await tx.update(schema.extratoTransacoes)
         .set({
           fornecedorId,
           categoriaId,
@@ -67,17 +67,17 @@ export function categorizarTransacoes({
 
     // A combinação usada passa a ser a "principal" (base das sugestões) e é
     // acrescentada às combinações do fornecedor — sem apagar as outras.
-    tx.update(schema.fornecedores)
+    await tx.update(schema.fornecedores)
       .set({ categoriaId, subcategoriaId })
       .where(eq(schema.fornecedores.id, fornecedorId))
       .run();
-    tx.insert(schema.fornecedorCategorias)
+    await tx.insert(schema.fornecedorCategorias)
       .values({ id: randomUUID(), fornecedorId, categoriaId, subcategoriaId })
       .onConflictDoNothing()
       .run();
   });
 
-  propagarSugestoes(fornecedorId, transacaoIds);
+  await propagarSugestoes(fornecedorId, transacaoIds);
 }
 
 /**
@@ -86,18 +86,18 @@ export function categorizarTransacoes({
  * atualizado — "aprendizado é imediato, inclusive dentro do mesmo import".
  * Nunca toca transações já confirmadas.
  */
-export function propagarSugestoes(
+export async function propagarSugestoes(
   fornecedorId: string,
   excluirIds: string[] = []
 ) {
-  const fornecedor = db
+  const fornecedor = await db
     .select()
     .from(schema.fornecedores)
     .where(eq(schema.fornecedores.id, fornecedorId))
     .get();
   if (!fornecedor) return;
 
-  const variacoes = db
+  const variacoes = await db
     .select()
     .from(schema.fornecedorVariacoes)
     .where(eq(schema.fornecedorVariacoes.fornecedorId, fornecedorId))
@@ -113,11 +113,13 @@ export function propagarSugestoes(
     },
   ];
 
-  const candidatas = db
-    .select()
-    .from(schema.extratoTransacoes)
-    .where(inArray(schema.extratoTransacoes.status, ["pendente"]))
-    .all()
+  const candidatas = (
+    await db
+      .select()
+      .from(schema.extratoTransacoes)
+      .where(inArray(schema.extratoTransacoes.status, ["pendente"]))
+      .all()
+  )
     // Só sugere pra linhas sem fornecedor e sem categoria: nunca sobrescreve
     // uma sugestão anterior (inclusive uma que o usuário já viu) nem dados existentes.
     .filter(
@@ -131,7 +133,7 @@ export function propagarSugestoes(
     );
     if (!sugestao) continue;
 
-    db.update(schema.extratoTransacoes)
+    await db.update(schema.extratoTransacoes)
       .set({
         fornecedorId: sugestao.fornecedorId,
         categoriaId: sugestao.categoriaId,

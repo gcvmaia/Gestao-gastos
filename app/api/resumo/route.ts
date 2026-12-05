@@ -5,11 +5,12 @@ import * as schema from "@/lib/db/schema";
 import { gerarAnaliseDetalhada } from "@/lib/resumo/analise-detalhada";
 import { calcularResumo } from "@/lib/resumo/calculos";
 import { calcularInsights } from "@/lib/resumo/insights";
+import { rota } from "@/lib/rota";
 
 // Endpoint agregado único do Resumo — mantém a regra crítica "só
 // status = confirmada entra em qualquer cálculo" centralizada num único
 // lugar (ver telas/interface-resumo.md), em vez de replicada por componente.
-export async function GET(request: NextRequest) {
+async function _GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const periodoDe = params.get("periodoDe");
   const periodoAte = params.get("periodoAte");
@@ -22,11 +23,11 @@ export async function GET(request: NextRequest) {
   if (periodoDe) condicoesPeriodo.push(gte(schema.extratoTransacoes.data, periodoDe));
   if (periodoAte) condicoesPeriodo.push(lte(schema.extratoTransacoes.data, periodoAte));
 
-  const todasNoPeriodo = db
+  const todasNoPeriodo = (await db
     .select()
     .from(schema.extratoTransacoes)
     .where(condicoesPeriodo.length > 0 ? and(...condicoesPeriodo) : undefined)
-    .all()
+    .all())
     .filter((t) => {
       // data é "yyyy-MM-dd"
       const [a, m, d] = t.data.split("-");
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
     });
 
   // Anos que têm transações (pra montar o seletor), independente do filtro atual.
-  const todasTransacoes = db.select().from(schema.extratoTransacoes).all();
+  const todasTransacoes = await db.select().from(schema.extratoTransacoes).all();
   const anosDisponiveis = [
     ...new Set(todasTransacoes.map((t) => t.data.slice(0, 4))),
   ].sort((x, y) => Number(y) - Number(x));
@@ -45,9 +46,9 @@ export async function GET(request: NextRequest) {
   const confirmadas = todasNoPeriodo.filter((t) => t.status === "confirmada");
   const naoConfirmadas = todasNoPeriodo.length - confirmadas.length;
 
-  const categorias = db.select().from(schema.categorias).all();
-  const subcategorias = db.select().from(schema.subcategorias).all();
-  const fornecedores = db.select().from(schema.fornecedores).all();
+  const categorias = await db.select().from(schema.categorias).all();
+  const subcategorias = await db.select().from(schema.subcategorias).all();
+  const fornecedores = await db.select().from(schema.fornecedores).all();
 
   const resumo = calcularResumo(
     confirmadas,
@@ -62,7 +63,7 @@ export async function GET(request: NextRequest) {
     fornecedores
   );
 
-  const metas = db.select().from(schema.metas).all();
+  const metas = await db.select().from(schema.metas).all();
   const insights = calcularInsights({
     todas: todasTransacoes,
     filtradas: todasNoPeriodo,
@@ -90,3 +91,5 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({ ...resumo, analise, insights, opcoesMetas, anosDisponiveis });
 }
+
+export const GET = rota(_GET);

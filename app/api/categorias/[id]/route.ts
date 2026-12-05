@@ -5,6 +5,7 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { chaveNome } from "@/lib/nome";
 import { comDesfazer } from "@/lib/db/desfazer";
+import { rota } from "@/lib/rota";
 
 const editarSchema = z.object({
   nome: z.string().trim().min(1).optional(),
@@ -16,7 +17,7 @@ async function patchHandler(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const categoria = db
+  const categoria = await db
     .select()
     .from(schema.categorias)
     .where(eq(schema.categorias.id, id))
@@ -38,10 +39,10 @@ async function patchHandler(
 
   const novoNome = parsed.data.nome;
   if (novoNome) {
-    const duplicada = db
+    const duplicada = (await db
       .select()
       .from(schema.categorias)
-      .all()
+      .all())
       .find((c) => c.id !== id && chaveNome(c.nome) === chaveNome(novoNome));
     if (duplicada) {
       return NextResponse.json(
@@ -51,12 +52,12 @@ async function patchHandler(
     }
   }
 
-  db.update(schema.categorias)
+  await db.update(schema.categorias)
     .set(parsed.data)
     .where(eq(schema.categorias.id, id))
     .run();
 
-  const atualizada = db
+  const atualizada = await db
     .select()
     .from(schema.categorias)
     .where(eq(schema.categorias.id, id))
@@ -69,7 +70,7 @@ async function deleteHandler(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const categoria = db
+  const categoria = await db
     .select()
     .from(schema.categorias)
     .where(eq(schema.categorias.id, id))
@@ -86,43 +87,48 @@ async function deleteHandler(
 
   let transacoesAfetadas = 0;
 
-  db.transaction((tx) => {
-    const subIds = tx
-      .select({ id: schema.subcategorias.id })
-      .from(schema.subcategorias)
-      .where(eq(schema.subcategorias.categoriaId, id))
-      .all()
-      .map((s) => s.id);
+  await db.transaction(async (tx) => {
+    const subIds = (
+      await tx
+        .select({ id: schema.subcategorias.id })
+        .from(schema.subcategorias)
+        .where(eq(schema.subcategorias.categoriaId, id))
+        .all()
+    ).map((s) => s.id);
 
-    const afetadas = tx
+    const afetadas = await tx
       .select({ id: schema.extratoTransacoes.id })
       .from(schema.extratoTransacoes)
       .where(eq(schema.extratoTransacoes.categoriaId, id))
       .all();
     transacoesAfetadas = afetadas.length;
 
-    tx.update(schema.extratoTransacoes)
+    await tx.update(schema.extratoTransacoes)
       .set({ categoriaId: null, subcategoriaId: null, status: "pendente" })
       .where(eq(schema.extratoTransacoes.categoriaId, id))
       .run();
 
-    tx.update(schema.fornecedores)
+    await tx.update(schema.fornecedores)
       .set({ categoriaId: null, subcategoriaId: null })
       .where(eq(schema.fornecedores.categoriaId, id))
       .run();
 
+    // Na nuvem (Turso) as chaves estrangeiras não apagam em cascata: apaga os filhos à mão.
+    await tx.delete(schema.fornecedorCategorias).where(eq(schema.fornecedorCategorias.categoriaId, id)).run();
+    await tx.delete(schema.metas).where(eq(schema.metas.categoriaId, id)).run();
     for (const subId of subIds) {
-      tx.delete(schema.subcategorias)
+      await tx.delete(schema.metas).where(eq(schema.metas.subcategoriaId, subId)).run();
+      await tx.delete(schema.subcategorias)
         .where(eq(schema.subcategorias.id, subId))
         .run();
     }
 
-    tx.delete(schema.categorias).where(eq(schema.categorias.id, id)).run();
+    await tx.delete(schema.categorias).where(eq(schema.categorias.id, id)).run();
   });
 
   return NextResponse.json({ transacoesAfetadas });
 }
 
-export const PATCH = comDesfazer("Editar categoria", patchHandler);
+export const PATCH = rota(comDesfazer("Editar categoria", patchHandler));
 
-export const DELETE = comDesfazer("Excluir categoria", deleteHandler);
+export const DELETE = rota(comDesfazer("Excluir categoria", deleteHandler));

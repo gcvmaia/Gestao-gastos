@@ -6,8 +6,9 @@ import type { StatusTransacao } from "@/lib/db/schema";
 import type { TransacaoExpandida } from "@/lib/types";
 import { comDesfazer } from "@/lib/db/desfazer";
 import { criarLancamentoManual, lancamentoSchema } from "@/lib/lancamento-manual";
+import { rota } from "@/lib/rota";
 
-export async function GET(request: NextRequest) {
+async function _GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const periodoDe = params.get("periodoDe");
   const periodoAte = params.get("periodoAte");
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const linhas = db
+  const linhas = await db
     .select({
       transacao: schema.extratoTransacoes,
       fornecedor: schema.fornecedores,
@@ -120,7 +121,7 @@ async function postHandler(request: Request) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
   }
   try {
-    const criada = criarLancamentoManual(parsed.data);
+    const criada = await criarLancamentoManual(parsed.data);
     return NextResponse.json(criada, { status: 201 });
   } catch (e) {
     return NextResponse.json(
@@ -130,4 +131,6 @@ async function postHandler(request: Request) {
   }
 }
 
-export const POST = comDesfazer("Lançar gasto", postHandler);
+export const POST = rota(comDesfazer("Lançar gasto", postHandler));
+
+export const GET = rota(_GET);

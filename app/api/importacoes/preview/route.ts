@@ -15,6 +15,7 @@ import { parseCsv } from "@/lib/parsers/csv";
 import { parseExcel } from "@/lib/parsers/excel";
 import { parsePdfXp } from "@/lib/parsers/pdf-xp";
 import type { PreviewImportacao, TransacaoProposta } from "@/lib/types";
+import { rota } from "@/lib/rota";
 
 const mapeamentoManualSchema = z.object({
   data: z.number(),
@@ -24,7 +25,7 @@ const mapeamentoManualSchema = z.object({
   debito: z.number().nullable(),
 });
 
-export async function POST(request: Request) {
+async function _POST(request: Request) {
   const formData = await request.formData();
   const arquivo = formData.get("arquivo");
   if (!(arquivo instanceof File)) {
@@ -123,7 +124,7 @@ export async function POST(request: Request) {
     cotacoes.set(moeda, await buscarCotacao(moeda));
   }
 
-  const importacaoExistente = db
+  const importacaoExistente = await db
     .select()
     .from(schema.extratoImportacoes)
     .where(
@@ -131,8 +132,8 @@ export async function POST(request: Request) {
     )
     .get();
 
-  const catalogo = carregarCatalogoFornecedores();
-  const transacoesExistentes = db.select().from(schema.extratoTransacoes).all();
+  const catalogo = await carregarCatalogoFornecedores();
+  const transacoesExistentes = await db.select().from(schema.extratoTransacoes).all();
 
   const transacoesPropostas: TransacaoProposta[] = linhasConvertidas.map(
     (linha) => {
@@ -195,3 +196,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json(resposta);
 }
+
+export const POST = rota(_POST);

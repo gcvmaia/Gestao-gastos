@@ -6,6 +6,7 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { chaveNome } from "@/lib/nome";
 import { comDesfazer } from "@/lib/db/desfazer";
+import { rota } from "@/lib/rota";
 
 function ordenarPrincipalPrimeiro<T extends { subcategoriaId: string }>(
   pares: T[],
@@ -18,22 +19,22 @@ function ordenarPrincipalPrimeiro<T extends { subcategoriaId: string }>(
   );
 }
 
-export async function GET(request: NextRequest) {
+async function _GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get("q")?.trim();
 
   const fornecedores = q
-    ? db
+    ? await db
         .select()
         .from(schema.fornecedores)
         .where(
           sql`lower(${schema.fornecedores.nome}) like ${`%${q.toLowerCase()}%`}`
         )
         .all()
-    : db.select().from(schema.fornecedores).all();
+    : await db.select().from(schema.fornecedores).all();
 
-  const variacoes = db.select().from(schema.fornecedorVariacoes).all();
-  const pares = db.select().from(schema.fornecedorCategorias).all();
-  const contagens = db
+  const variacoes = await db.select().from(schema.fornecedorVariacoes).all();
+  const pares = await db.select().from(schema.fornecedorCategorias).all();
+  const contagens = await db
     .select({
       fornecedorId: schema.extratoTransacoes.fornecedorId,
       total: sql<number>`count(*)`,
@@ -77,10 +78,10 @@ async function postHandler(request: Request) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
   }
 
-  const duplicado = db
+  const duplicado = (await db
     .select()
     .from(schema.fornecedores)
-    .all()
+    .all())
     .find((f) => chaveNome(f.nome) === chaveNome(parsed.data.nome));
   if (duplicado) {
     return NextResponse.json(
@@ -109,16 +110,16 @@ async function postHandler(request: Request) {
 
   const pares = [...(principal ? [principal] : []), ...(parsed.data.categorias ?? [])];
 
-  db.transaction((tx) => {
-    tx.insert(schema.fornecedores).values(fornecedor).run();
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.fornecedores).values(fornecedor).run();
     for (const par of pares) {
-      tx.insert(schema.fornecedorCategorias)
+      await tx.insert(schema.fornecedorCategorias)
         .values({ id: randomUUID(), fornecedorId: fornecedor.id, ...par })
         .onConflictDoNothing()
         .run();
     }
     for (const textoBruto of parsed.data.variacoes ?? []) {
-      tx.insert(schema.fornecedorVariacoes)
+      await tx.insert(schema.fornecedorVariacoes)
         .values({ id: randomUUID(), fornecedorId: fornecedor.id, textoBruto })
         .run();
     }
@@ -127,4 +128,6 @@ async function postHandler(request: Request) {
   return NextResponse.json(fornecedor, { status: 201 });
 }
 
-export const POST = comDesfazer("Criar fornecedor", postHandler);
+export const POST = rota(comDesfazer("Criar fornecedor", postHandler));
+
+export const GET = rota(_GET);

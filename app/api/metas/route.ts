@@ -5,9 +5,10 @@ import { z } from "zod";
 import { db } from "@/lib/db/client";
 import { comDesfazer } from "@/lib/db/desfazer";
 import * as schema from "@/lib/db/schema";
+import { rota } from "@/lib/rota";
 
-export async function GET() {
-  return NextResponse.json(db.select().from(schema.metas).all());
+async function _GET() {
+  return NextResponse.json(await db.select().from(schema.metas).all());
 }
 
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -39,7 +40,7 @@ async function postHandler(request: Request) {
 
   if (subcategoriaId && !categoriaId) return erro("Escolha a categoria da subcategoria.");
   if (categoriaId) {
-    const cat = db
+    const cat = await db
       .select()
       .from(schema.categorias)
       .where(eq(schema.categorias.id, categoriaId))
@@ -47,7 +48,7 @@ async function postHandler(request: Request) {
     if (!cat) return erro("Categoria não encontrada.", 404);
   }
   if (subcategoriaId) {
-    const sub = db
+    const sub = await db
       .select()
       .from(schema.subcategorias)
       .where(eq(schema.subcategorias.id, subcategoriaId))
@@ -65,7 +66,7 @@ async function postHandler(request: Request) {
   }
 
   if (d.periodo === "mensal") {
-    const existente = db
+    const existente = await db
       .select()
       .from(schema.metas)
       .where(
@@ -80,7 +81,7 @@ async function postHandler(request: Request) {
       )
       .get();
     if (existente) {
-      db.update(schema.metas)
+      await db.update(schema.metas)
         .set({ valor: d.valor, nome: d.nome || existente.nome })
         .where(eq(schema.metas.id, existente.id))
         .run();
@@ -99,8 +100,10 @@ async function postHandler(request: Request) {
     dataFim,
     nome: d.nome || null,
   };
-  db.insert(schema.metas).values(meta).run();
+  await db.insert(schema.metas).values(meta).run();
   return NextResponse.json(meta, { status: 201 });
 }
 
-export const POST = comDesfazer("Definir meta", postHandler);
+export const POST = rota(comDesfazer("Definir meta", postHandler));
+
+export const GET = rota(_GET);

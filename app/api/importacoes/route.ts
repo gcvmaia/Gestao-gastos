@@ -7,9 +7,10 @@ import * as schema from "@/lib/db/schema";
 import { comDesfazer } from "@/lib/db/desfazer";
 import { conciliar } from "@/lib/conciliacao";
 import { normalizarTexto } from "@/lib/fornecedores/matching";
+import { rota } from "@/lib/rota";
 
-export async function GET() {
-  const importacoes = db
+async function _GET() {
+  const importacoes = await db
     .select()
     .from(schema.extratoImportacoes)
     .orderBy(desc(schema.extratoImportacoes.dataImportacao))
@@ -49,8 +50,8 @@ async function postHandler(request: Request) {
   const importacaoId = randomUUID();
   const resumo = { casados: 0, novos: 0, semExtrato: 0 };
 
-  db.transaction((tx) => {
-    tx.insert(schema.extratoImportacoes)
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.extratoImportacoes)
       .values({
         id: importacaoId,
         nomeArquivo: parsed.data.nomeArquivo,
@@ -60,7 +61,7 @@ async function postHandler(request: Request) {
       .run();
 
     // Lançamentos feitos à mão (app/atalho) que ainda não casaram com nenhum extrato.
-    const manuais = tx
+    const manuais = await tx
       .select()
       .from(schema.extratoTransacoes)
       .where(
@@ -73,13 +74,14 @@ async function postHandler(request: Request) {
 
     const resultado = conciliar(parsed.data.transacoes, manuais);
 
-    parsed.data.transacoes.forEach((t, i) => {
+    const novasLinhas: (typeof schema.extratoTransacoes.$inferInsert)[] = [];
+    for (const [i, t] of parsed.data.transacoes.entries()) {
       const manualId = resultado.pares.get(i);
       if (manualId) {
         // Casou: o lançamento manual passa a ser esta linha do extrato (data e
         // descrição reais do banco), mantendo fornecedor/categoria que você deu.
         const manual = manuais.find((m) => m.id === manualId)!;
-        tx.update(schema.extratoTransacoes)
+        await tx.update(schema.extratoTransacoes)
           .set({
             importacaoId,
             data: t.data,
@@ -95,7 +97,7 @@ async function postHandler(request: Request) {
 
         // Aprende o texto do banco pra esse fornecedor (próximos extratos já vêm sugeridos).
         if (manual.fornecedorId && normalizarTexto(t.descricaoBruta)) {
-          const variacoes = tx
+          const variacoes = await tx
             .select()
             .from(schema.fornecedorVariacoes)
             .where(eq(schema.fornecedorVariacoes.fornecedorId, manual.fornecedorId))
@@ -104,7 +106,7 @@ async function postHandler(request: Request) {
             (v) => normalizarTexto(v.textoBruto) === normalizarTexto(t.descricaoBruta)
           );
           if (!jaExiste) {
-            tx.insert(schema.fornecedorVariacoes)
+            await tx.insert(schema.fornecedorVariacoes)
               .values({
                 id: randomUUID(),
                 fornecedorId: manual.fornecedorId,
@@ -114,26 +116,29 @@ async function postHandler(request: Request) {
           }
         }
         resumo.casados++;
-        return;
+        continue;
       }
 
       const novo = resultado.novos.has(i);
       if (novo) resumo.novos++;
-      tx.insert(schema.extratoTransacoes)
-        .values({
-          id: randomUUID(),
-          importacaoId,
-          ...t,
-          origem: "extrato",
-          revisao: novo ? "novo" : null,
-        })
-        .run();
-    });
+      novasLinhas.push({
+        id: randomUUID(),
+        importacaoId,
+        ...t,
+        origem: "extrato",
+        revisao: novo ? "novo" : null,
+      });
+    }
+
+    // Em lotes: na nuvem cada ida ao banco custa uma viagem pela rede.
+    for (let i = 0; i < novasLinhas.length; i += 100) {
+      await tx.insert(schema.extratoTransacoes).values(novasLinhas.slice(i, i + 100)).run();
+    }
 
     for (const id of resultado.semExtrato) {
       const manual = manuais.find((m) => m.id === id);
       if (!manual || manual.revisao !== null) continue;
-      tx.update(schema.extratoTransacoes)
+      await tx.update(schema.extratoTransacoes)
         .set({ revisao: "sem_extrato" })
         .where(eq(schema.extratoTransacoes.id, id))
         .run();
@@ -141,7 +146,7 @@ async function postHandler(request: Request) {
     }
   });
 
-  const importacao = db
+  const importacao = await db
     .select()
     .from(schema.extratoImportacoes)
     .where(eq(schema.extratoImportacoes.id, importacaoId))
@@ -149,4 +154,6 @@ async function postHandler(request: Request) {
   return NextResponse.json({ ...importacao, conciliacao: resumo }, { status: 201 });
 }
 
-export const POST = comDesfazer("Importar extrato", postHandler);
+export const POST = rota(comDesfazer("Importar extrato", postHandler));
+
+export const GET = rota(_GET);

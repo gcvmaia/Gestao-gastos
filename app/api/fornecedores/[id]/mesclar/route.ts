@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { comDesfazer } from "@/lib/db/desfazer";
+import { rota } from "@/lib/rota";
 
 const mesclarSchema = z.object({
   secundarioId: z.string().trim().min(1),
@@ -29,21 +30,21 @@ async function postHandler(
   }
 
   const [principal, secundario] = [
-    db.select().from(schema.fornecedores).where(eq(schema.fornecedores.id, principalId)).get(),
-    db.select().from(schema.fornecedores).where(eq(schema.fornecedores.id, secundarioId)).get(),
+    await db.select().from(schema.fornecedores).where(eq(schema.fornecedores.id, principalId)).get(),
+    await db.select().from(schema.fornecedores).where(eq(schema.fornecedores.id, secundarioId)).get(),
   ];
   if (!principal || !secundario) {
     return NextResponse.json({ erro: "Fornecedor não encontrado" }, { status: 404 });
   }
 
-  db.transaction((tx) => {
-    const paresSecundario = tx
+  await db.transaction(async (tx) => {
+    const paresSecundario = await tx
       .select()
       .from(schema.fornecedorCategorias)
       .where(eq(schema.fornecedorCategorias.fornecedorId, secundarioId))
       .all();
     for (const par of paresSecundario) {
-      tx.insert(schema.fornecedorCategorias)
+      await tx.insert(schema.fornecedorCategorias)
         .values({
           id: randomUUID(),
           fornecedorId: principalId,
@@ -54,7 +55,7 @@ async function postHandler(
         .run();
     }
     if (!principal.categoriaId && secundario.categoriaId) {
-      tx.update(schema.fornecedores)
+      await tx.update(schema.fornecedores)
         .set({
           categoriaId: secundario.categoriaId,
           subcategoriaId: secundario.subcategoriaId,
@@ -63,17 +64,24 @@ async function postHandler(
         .run();
     }
 
-    tx.update(schema.fornecedorVariacoes)
+    await tx.update(schema.fornecedorVariacoes)
       .set({ fornecedorId: principalId })
       .where(eq(schema.fornecedorVariacoes.fornecedorId, secundarioId))
       .run();
 
-    tx.update(schema.extratoTransacoes)
+    await tx.update(schema.extratoTransacoes)
       .set({ fornecedorId: principalId })
       .where(eq(schema.extratoTransacoes.fornecedorId, secundarioId))
       .run();
 
-    tx.delete(schema.fornecedores)
+    // Na nuvem (Turso) as chaves estrangeiras não apagam em cascata: apaga os filhos à mão.
+    await tx.delete(schema.fornecedorCategorias)
+      .where(eq(schema.fornecedorCategorias.fornecedorId, secundarioId))
+      .run();
+    await tx.delete(schema.fornecedorVariacoes)
+      .where(eq(schema.fornecedorVariacoes.fornecedorId, secundarioId))
+      .run();
+    await tx.delete(schema.fornecedores)
       .where(eq(schema.fornecedores.id, secundarioId))
       .run();
   });
@@ -81,4 +89,4 @@ async function postHandler(
   return NextResponse.json({ ok: true });
 }
 
-export const POST = comDesfazer("Mesclar fornecedores", postHandler);
+export const POST = rota(comDesfazer("Mesclar fornecedores", postHandler));

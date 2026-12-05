@@ -5,6 +5,7 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { categorizarTransacoes } from "@/lib/fornecedores/aprendizado";
 import { comDesfazer } from "@/lib/db/desfazer";
+import { rota } from "@/lib/rota";
 
 const edicaoSchema = z.object({
   fornecedorId: z.string().trim().min(1),
@@ -20,8 +21,8 @@ const aprovarSchema = z.object({ aprovarRevisao: z.literal(true) });
 
 // Destaques da conciliação ("Novo do extrato" / "Não achei no extrato"):
 // qualquer edição/confirmação conta como revisão feita.
-function marcarRevisado(id: string) {
-  db.update(schema.extratoTransacoes)
+async function marcarRevisado(id: string) {
+  await db.update(schema.extratoTransacoes)
     .set({ revisao: "revisado" })
     .where(
       and(
@@ -41,7 +42,7 @@ async function deleteHandler(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const transacao = db
+  const transacao = await db
     .select()
     .from(schema.extratoTransacoes)
     .where(eq(schema.extratoTransacoes.id, id))
@@ -51,12 +52,12 @@ async function deleteHandler(
   }
 
   const importacaoId = transacao.importacaoId;
-  db.transaction((tx) => {
-    tx.delete(schema.extratoTransacoes)
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.extratoTransacoes)
       .where(eq(schema.extratoTransacoes.id, id))
       .run();
     if (!importacaoId) return;
-    tx.update(schema.extratoImportacoes)
+    await tx.update(schema.extratoImportacoes)
       .set({
         quantidadeTransacoes: sql`max(${schema.extratoImportacoes.quantidadeTransacoes} - 1, 0)`,
       })
@@ -74,7 +75,7 @@ async function patchHandler(
   const { id } = await params;
   const body = await request.json();
 
-  const transacao = db
+  const transacao = await db
     .select()
     .from(schema.extratoTransacoes)
     .where(eq(schema.extratoTransacoes.id, id))
@@ -88,7 +89,7 @@ async function patchHandler(
     if (!aprovarSchema.safeParse(body).success) {
       return NextResponse.json({ erro: "Corpo inválido" }, { status: 400 });
     }
-    db.update(schema.extratoTransacoes)
+    await db.update(schema.extratoTransacoes)
       .set({
         revisao: "revisado",
         ...(transacao.categoriaId && transacao.subcategoriaId
@@ -102,13 +103,13 @@ async function patchHandler(
     if (!parsed.success) {
       return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
     }
-    categorizarTransacoes({
+    await categorizarTransacoes({
       transacaoIds: [id],
       fornecedorId: parsed.data.fornecedorId,
       categoriaId: parsed.data.categoriaId,
       subcategoriaId: parsed.data.subcategoriaId,
     });
-    marcarRevisado(id);
+    await marcarRevisado(id);
   } else if (body && typeof body === "object" && body.recusarSugestao === true) {
     // "✕" na etiqueta Sugerida: a sugestão sai da linha, que volta a Pendente.
     if (transacao.status !== "sugerida") {
@@ -117,7 +118,7 @@ async function patchHandler(
         { status: 400 }
       );
     }
-    db.update(schema.extratoTransacoes)
+    await db.update(schema.extratoTransacoes)
       .set({
         fornecedorId: null,
         categoriaId: null,
@@ -132,14 +133,14 @@ async function patchHandler(
     if (!parsed.success) {
       return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
     }
-    db.update(schema.extratoTransacoes)
+    await db.update(schema.extratoTransacoes)
       .set({ status: parsed.data.status })
       .where(eq(schema.extratoTransacoes.id, id))
       .run();
-    if (parsed.data.status === "confirmada") marcarRevisado(id);
+    if (parsed.data.status === "confirmada") await marcarRevisado(id);
   }
 
-  const atualizada = db
+  const atualizada = await db
     .select()
     .from(schema.extratoTransacoes)
     .where(eq(schema.extratoTransacoes.id, id))
@@ -147,6 +148,6 @@ async function patchHandler(
   return NextResponse.json(atualizada);
 }
 
-export const PATCH = comDesfazer("Editar transação", patchHandler);
+export const PATCH = rota(comDesfazer("Editar transação", patchHandler));
 
-export const DELETE = comDesfazer("Remover transação", deleteHandler);
+export const DELETE = rota(comDesfazer("Remover transação", deleteHandler));

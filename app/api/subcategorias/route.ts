@@ -6,13 +6,14 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { chaveNome } from "@/lib/nome";
 import { comDesfazer } from "@/lib/db/desfazer";
+import { rota } from "@/lib/rota";
 
-export async function GET(request: NextRequest) {
+async function _GET(request: NextRequest) {
   const categoriaId = request.nextUrl.searchParams.get("categoriaId");
   const query = db.select().from(schema.subcategorias);
   const subcategorias = categoriaId
-    ? query.where(eq(schema.subcategorias.categoriaId, categoriaId)).all()
-    : query.all();
+    ? await query.where(eq(schema.subcategorias.categoriaId, categoriaId)).all()
+    : await query.all();
   return NextResponse.json(subcategorias);
 }
 
@@ -28,7 +29,7 @@ async function postHandler(request: Request) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
   }
 
-  const categoriaPai = db
+  const categoriaPai = await db
     .select()
     .from(schema.categorias)
     .where(eq(schema.categorias.id, parsed.data.categoriaId))
@@ -37,11 +38,11 @@ async function postHandler(request: Request) {
     return NextResponse.json({ erro: "Categoria não encontrada" }, { status: 404 });
   }
 
-  const existente = db
+  const existente = (await db
     .select()
     .from(schema.subcategorias)
     .where(eq(schema.subcategorias.categoriaId, parsed.data.categoriaId))
-    .all()
+    .all())
     .find((s) => chaveNome(s.nome) === chaveNome(parsed.data.nome));
   if (existente) {
     return NextResponse.json(
@@ -60,9 +61,11 @@ async function postHandler(request: Request) {
     icone: parsed.data.icone,
     protegida: false,
   };
-  db.insert(schema.subcategorias).values(subcategoria).run();
+  await db.insert(schema.subcategorias).values(subcategoria).run();
 
   return NextResponse.json(subcategoria, { status: 201 });
 }
 
-export const POST = comDesfazer("Criar subcategoria", postHandler);
+export const POST = rota(comDesfazer("Criar subcategoria", postHandler));
+
+export const GET = rota(_GET);

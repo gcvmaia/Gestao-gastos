@@ -175,3 +175,12 @@ export const metas = sqliteTable(
   },
   (table) => [index("metas_categoria_id_idx").on(table.categoriaId)]
 );
+
+/** Histórico do botão "Voltar": foto (JSON) das tabelas antes de cada ação. */
+export const desfazer = sqliteTable("desfazer", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  rotulo: text("rotulo").notNull(),
+  grupo: text("grupo"),
+  foto: text("foto").notNull(),
+  criadoEm: text("criado_em").notNull(),
+});

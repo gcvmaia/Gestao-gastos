@@ -80,9 +80,9 @@ export function encontrarFornecedorParaTexto(
   };
 }
 
-export function carregarCatalogoFornecedores(): FornecedorParaMatching[] {
-  const fornecedores = db.select().from(schema.fornecedores).all();
-  const variacoes = db.select().from(schema.fornecedorVariacoes).all();
+export async function carregarCatalogoFornecedores(): Promise<FornecedorParaMatching[]> {
+  const fornecedores = await db.select().from(schema.fornecedores).all();
+  const variacoes = await db.select().from(schema.fornecedorVariacoes).all();
 
   return fornecedores.map((f) => ({
     id: f.id,

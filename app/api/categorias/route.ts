@@ -5,9 +5,10 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { chaveNome } from "@/lib/nome";
 import { comDesfazer } from "@/lib/db/desfazer";
+import { rota } from "@/lib/rota";
 
-export async function GET() {
-  const categorias = db.select().from(schema.categorias).all();
+async function _GET() {
+  const categorias = await db.select().from(schema.categorias).all();
   return NextResponse.json(categorias);
 }
 
@@ -22,10 +23,10 @@ async function postHandler(request: Request) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
   }
 
-  const existente = db
+  const existente = (await db
     .select()
     .from(schema.categorias)
-    .all()
+    .all())
     .find((c) => chaveNome(c.nome) === chaveNome(parsed.data.nome));
   if (existente) {
     return NextResponse.json(
@@ -40,9 +41,11 @@ async function postHandler(request: Request) {
     cor: parsed.data.cor,
     protegida: false,
   };
-  db.insert(schema.categorias).values(categoria).run();
+  await db.insert(schema.categorias).values(categoria).run();
 
   return NextResponse.json(categoria, { status: 201 });
 }
 
-export const POST = comDesfazer("Criar categoria", postHandler);
+export const POST = rota(comDesfazer("Criar categoria", postHandler));
+
+export const GET = rota(_GET);

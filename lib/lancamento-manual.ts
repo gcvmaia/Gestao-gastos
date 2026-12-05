@@ -27,9 +27,9 @@ export type Lancamento = z.infer<typeof lancamentoSchema>;
  * se não existir) e, sem categoria informada, usa a principal do fornecedor.
  * Com categoria + subcategoria o lançamento já nasce confirmado.
  */
-export function criarLancamentoManual(dados: Lancamento) {
-  return db.transaction((tx) => {
-    const todos = tx.select().from(schema.fornecedores).all();
+export async function criarLancamentoManual(dados: Lancamento) {
+  return await db.transaction(async (tx) => {
+    const todos = await tx.select().from(schema.fornecedores).all();
     let fornecedor = dados.fornecedorId
       ? todos.find((f) => f.id === dados.fornecedorId)
       : todos.find((f) => chaveNome(f.nome) === chaveNome(dados.fornecedorNome!));
@@ -40,7 +40,7 @@ export function criarLancamentoManual(dados: Lancamento) {
     let categoriaId = dados.categoriaId ?? fornecedor?.categoriaId ?? null;
     let subcategoriaId = dados.subcategoriaId ?? fornecedor?.subcategoriaId ?? null;
     if (categoriaId && subcategoriaId) {
-      const sub = tx
+      const sub = await tx
         .select()
         .from(schema.subcategorias)
         .where(eq(schema.subcategorias.id, subcategoriaId))
@@ -60,10 +60,10 @@ export function criarLancamentoManual(dados: Lancamento) {
         categoriaId,
         subcategoriaId,
       };
-      tx.insert(schema.fornecedores).values(fornecedor).run();
+      await tx.insert(schema.fornecedores).values(fornecedor).run();
     }
     if (categoriaId && subcategoriaId) {
-      tx.insert(schema.fornecedorCategorias)
+      await tx.insert(schema.fornecedorCategorias)
         .values({ id: randomUUID(), fornecedorId: fornecedor.id, categoriaId, subcategoriaId })
         .onConflictDoNothing()
         .run();
@@ -82,7 +82,7 @@ export function criarLancamentoManual(dados: Lancamento) {
       origem: "manual" as const,
       lancadoEm: new Date().toISOString(),
     };
-    tx.insert(schema.extratoTransacoes).values(transacao).run();
+    await tx.insert(schema.extratoTransacoes).values(transacao).run();
     return { ...transacao, fornecedorNome: fornecedor.nome };
   });
 }

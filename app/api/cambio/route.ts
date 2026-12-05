@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buscarCotacao } from "@/lib/cambio";
+import { rota } from "@/lib/rota";
 
-export async function GET(request: NextRequest) {
+async function _GET(request: NextRequest) {
   const moeda = request.nextUrl.searchParams.get("moeda");
   if (!moeda) {
     return NextResponse.json(
@@ -13,3 +14,5 @@ export async function GET(request: NextRequest) {
   const cotacao = await buscarCotacao(moeda);
   return NextResponse.json({ cotacao });
 }
+
+export const GET = rota(_GET);

@@ -1,19 +1,20 @@
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./client";
 import * as schema from "./schema";
 
 /**
  * Histórico de "Voltar" (desfazer). Antes de cada ação que altera dados, guardamos
- * uma foto de todas as tabelas (o banco é pequeno e local, então é barato).
- * Desfazer = restaurar a foto mais recente. Fica em memória, até 30 passos;
- * é zerado quando o servidor (npm run dev) é reiniciado.
+ * uma foto de todas as tabelas (o banco de cada pessoa é pequeno).
+ * Desfazer = restaurar a foto mais recente. Fica guardado no próprio banco
+ * (tabela `desfazer`), até 30 passos, porque na nuvem cada requisição pode
+ * rodar num servidor diferente.
  */
 
 type Foto = { tabela: string; linhas: Record<string, unknown>[] }[];
-type Entrada = { rotulo: string; grupo: string | null; foto: Foto };
 
 // Ordem de criação (pais antes de filhos). Pra apagar, usa-se a ordem inversa.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const TABELAS: { nome: string; tabela: any }[] = [
+export const TABELAS: { nome: string; tabela: any }[] = [
   { nome: "categorias", tabela: schema.categorias },
   { nome: "subcategorias", tabela: schema.subcategorias },
   { nome: "metas", tabela: schema.metas },
@@ -26,47 +27,81 @@ const TABELAS: { nome: string; tabela: any }[] = [
 
 const LIMITE = 30;
 
-declare global {
-  var __desfazer__: Entrada[] | undefined;
+export async function capturarFoto(): Promise<Foto> {
+  const foto: Foto = [];
+  for (const { nome, tabela } of TABELAS) {
+    foto.push({
+      tabela: nome,
+      linhas: (await db.select().from(tabela).all()) as Record<string, unknown>[],
+    });
+  }
+  return foto;
 }
-const pilha: Entrada[] = globalThis.__desfazer__ ?? (globalThis.__desfazer__ = []);
 
-export function capturarFoto(): Foto {
-  return TABELAS.map(({ nome, tabela }) => ({
-    tabela: nome,
-    linhas: db.select().from(tabela).all() as Record<string, unknown>[],
-  }));
+async function topo() {
+  return db
+    .select({ id: schema.desfazer.id, rotulo: schema.desfazer.rotulo, grupo: schema.desfazer.grupo })
+    .from(schema.desfazer)
+    .orderBy(desc(schema.desfazer.id))
+    .get();
 }
 
 /** `grupo`: várias chamadas da mesma ação do usuário (ex.: criar categoria + fornecedor) viram UM passo. */
-export function registrarFoto(foto: Foto, rotulo: string, grupo: string | null) {
-  const topo = pilha[pilha.length - 1];
-  if (grupo && topo && topo.grupo === grupo) return;
-  pilha.push({ rotulo, grupo, foto });
-  if (pilha.length > LIMITE) pilha.shift();
+export async function registrarFoto(foto: Foto, rotulo: string) {
+  await db
+    .insert(schema.desfazer)
+    .values({ rotulo, grupo: null, foto: JSON.stringify(foto), criadoEm: new Date().toISOString() })
+    .run();
+  // Mantém só os últimos LIMITE passos.
+  const antigos = await db
+    .select({ id: schema.desfazer.id })
+    .from(schema.desfazer)
+    .orderBy(desc(schema.desfazer.id))
+    .limit(100000)
+    .offset(LIMITE)
+    .all();
+  if (antigos.length > 0) {
+    await db
+      .delete(schema.desfazer)
+      .where(inArray(schema.desfazer.id, antigos.map((a) => a.id)))
+      .run();
+  }
 }
 
-export function statusDesfazer() {
-  const topo = pilha[pilha.length - 1];
-  return { disponivel: Boolean(topo), rotulo: topo?.rotulo ?? null, total: pilha.length };
+export async function statusDesfazer() {
+  const t = await topo();
+  const [{ total }] = await db
+    .select({ total: sql<number>`count(*)` })
+    .from(schema.desfazer)
+    .all();
+  return { disponivel: Boolean(t), rotulo: t?.rotulo ?? null, total };
 }
 
-export function desfazerUltima(): { rotulo: string } | null {
-  const entrada = pilha.pop();
+export async function desfazerUltima(): Promise<{ rotulo: string } | null> {
+  const t = await topo();
+  if (!t) return null;
+  const entrada = await db
+    .select()
+    .from(schema.desfazer)
+    .where(eq(schema.desfazer.id, t.id))
+    .get();
   if (!entrada) return null;
+  const foto = JSON.parse(entrada.foto) as Foto;
 
-  db.transaction((tx) => {
+  await db.transaction(async (tx) => {
     for (const { tabela } of [...TABELAS].reverse()) {
-      tx.delete(tabela).run();
+      await tx.delete(tabela).run();
     }
     for (const { nome, tabela } of TABELAS) {
-      const linhas = entrada.foto.find((f) => f.tabela === nome)?.linhas ?? [];
+      const linhas = foto.find((f) => f.tabela === nome)?.linhas ?? [];
       for (let i = 0; i < linhas.length; i += 100) {
-        tx.insert(tabela)
+        await tx
+          .insert(tabela)
           .values(linhas.slice(i, i + 100) as any)
           .run();
       }
     }
+    await tx.delete(schema.desfazer).where(eq(schema.desfazer.id, t.id)).run();
   });
 
   return { rotulo: entrada.rotulo };
@@ -83,9 +118,20 @@ export function comDesfazer<A extends unknown[]>(
 ) {
   return async (request: Request, ...args: A): Promise<Response> => {
     const grupo = request.headers.get("x-grupo-desfazer");
-    const foto = capturarFoto();
+    // Mesma ação do usuário em várias chamadas: só a primeira guarda a foto.
+    const t = await topo();
+    if (grupo && t?.grupo === grupo) return handler(request, ...args);
+    const foto = await capturarFoto();
     const resposta = await handler(request, ...args);
-    if (resposta.status < 400) registrarFoto(foto, rotulo, grupo);
+    if (resposta.status < 400) {
+      await registrarFoto(foto, rotulo);
+      if (grupo) {
+        const novo = await topo();
+        if (novo) {
+          await db.update(schema.desfazer).set({ grupo }).where(eq(schema.desfazer.id, novo.id)).run();
+        }
+      }
+    }
     return resposta;
   };
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 
 export const CATEGORIA_OUTROS_NOME = "Outros";
@@ -9,8 +9,8 @@ const COR_PADRAO_OUTROS = "#64748B"; // cinza neutro, fora da paleta de cores se
 const ICONE_PADRAO_OUTRO = "MoreHorizontal";
 
 // Idempotente: roda a cada boot, mas só grava se a categoria protegida ainda não existir.
-export function seed(db: BetterSQLite3Database<typeof schema>) {
-  const existente = db
+export async function seed(db: LibSQLDatabase<typeof schema>) {
+  const existente = await db
     .select()
     .from(schema.categorias)
     .where(eq(schema.categorias.protegida, true))
@@ -21,8 +21,8 @@ export function seed(db: BetterSQLite3Database<typeof schema>) {
   const categoriaId = randomUUID();
   const subcategoriaId = randomUUID();
 
-  db.transaction((tx) => {
-    tx.insert(schema.categorias)
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.categorias)
       .values({
         id: categoriaId,
         nome: CATEGORIA_OUTROS_NOME,
@@ -31,7 +31,7 @@ export function seed(db: BetterSQLite3Database<typeof schema>) {
       })
       .run();
 
-    tx.insert(schema.subcategorias)
+    await tx.insert(schema.subcategorias)
       .values({
         id: subcategoriaId,
         categoriaId,

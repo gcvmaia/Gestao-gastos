@@ -6,6 +6,7 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { chaveNome } from "@/lib/nome";
 import { comDesfazer } from "@/lib/db/desfazer";
+import { rota } from "@/lib/rota";
 
 const editarSchema = z.object({
   nome: z.string().trim().min(1).optional(),
@@ -30,7 +31,7 @@ async function patchHandler(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const fornecedor = db
+  const fornecedor = await db
     .select()
     .from(schema.fornecedores)
     .where(eq(schema.fornecedores.id, id))
@@ -46,10 +47,10 @@ async function patchHandler(
 
   const novoNome = parsed.data.nome;
   if (novoNome) {
-    const duplicado = db
+    const duplicado = (await db
       .select()
       .from(schema.fornecedores)
-      .all()
+      .all())
       .find((f) => f.id !== id && chaveNome(f.nome) === chaveNome(novoNome));
     if (duplicado) {
       return NextResponse.json(
@@ -66,7 +67,7 @@ async function patchHandler(
     ...camposRecebidos
   } = parsed.data;
 
-  db.transaction((tx) => {
+  await db.transaction(async (tx) => {
     let camposFornecedor = { ...camposRecebidos };
     let lista: { categoriaId: string; subcategoriaId: string }[] | null = null;
 
@@ -96,14 +97,14 @@ async function patchHandler(
     }
 
     if (Object.keys(camposFornecedor).length > 0) {
-      tx.update(schema.fornecedores)
+      await tx.update(schema.fornecedores)
         .set(camposFornecedor)
         .where(eq(schema.fornecedores.id, id))
         .run();
     }
 
     for (const textoBruto of variacoesAdicionar ?? []) {
-      tx.insert(schema.fornecedorVariacoes)
+      await tx.insert(schema.fornecedorVariacoes)
         .values({ id: randomUUID(), fornecedorId: id, textoBruto })
         .run();
     }
@@ -118,16 +119,16 @@ async function patchHandler(
         : fornecedor.subcategoriaId;
 
     if (lista) {
-      tx.delete(schema.fornecedorCategorias)
+      await tx.delete(schema.fornecedorCategorias)
         .where(eq(schema.fornecedorCategorias.fornecedorId, id))
         .run();
       for (const par of lista) {
-        tx.insert(schema.fornecedorCategorias)
+        await tx.insert(schema.fornecedorCategorias)
           .values({ id: randomUUID(), fornecedorId: id, ...par })
           .run();
       }
     } else if (categoriaId && subcategoriaId) {
-      tx.insert(schema.fornecedorCategorias)
+      await tx.insert(schema.fornecedorCategorias)
         .values({ id: randomUUID(), fornecedorId: id, categoriaId, subcategoriaId })
         .onConflictDoNothing()
         .run();
@@ -138,7 +139,7 @@ async function patchHandler(
     const umaSoCombinacao = !lista || lista.length <= 1;
 
     if (atualizarConfirmadas && umaSoCombinacao && categoriaId && subcategoriaId) {
-      tx.update(schema.extratoTransacoes)
+      await tx.update(schema.extratoTransacoes)
         .set({ categoriaId, subcategoriaId })
         .where(
           and(
@@ -150,7 +151,7 @@ async function patchHandler(
     }
   });
 
-  const atualizado = db
+  const atualizado = await db
     .select()
     .from(schema.fornecedores)
     .where(eq(schema.fornecedores.id, id))
@@ -163,7 +164,7 @@ async function deleteHandler(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const fornecedor = db
+  const fornecedor = await db
     .select()
     .from(schema.fornecedores)
     .where(eq(schema.fornecedores.id, id))
@@ -172,18 +173,21 @@ async function deleteHandler(
     return NextResponse.json({ erro: "Fornecedor não encontrado" }, { status: 404 });
   }
 
-  db.transaction((tx) => {
-    tx.update(schema.extratoTransacoes)
+  await db.transaction(async (tx) => {
+    await tx.update(schema.extratoTransacoes)
       .set({ fornecedorId: null })
       .where(eq(schema.extratoTransacoes.fornecedorId, id))
       .run();
 
-    tx.delete(schema.fornecedores).where(eq(schema.fornecedores.id, id)).run();
+    // Na nuvem (Turso) as chaves estrangeiras não apagam em cascata: apaga os filhos à mão.
+    await tx.delete(schema.fornecedorCategorias).where(eq(schema.fornecedorCategorias.fornecedorId, id)).run();
+    await tx.delete(schema.fornecedorVariacoes).where(eq(schema.fornecedorVariacoes.fornecedorId, id)).run();
+    await tx.delete(schema.fornecedores).where(eq(schema.fornecedores.id, id)).run();
   });
 
   return NextResponse.json({ ok: true });
 }
 
-export const PATCH = comDesfazer("Editar fornecedor", patchHandler);
+export const PATCH = rota(comDesfazer("Editar fornecedor", patchHandler));
 
-export const DELETE = comDesfazer("Excluir fornecedor", deleteHandler);
+export const DELETE = rota(comDesfazer("Excluir fornecedor", deleteHandler));

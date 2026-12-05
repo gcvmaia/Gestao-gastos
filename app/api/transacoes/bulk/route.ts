@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { categorizarTransacoes } from "@/lib/fornecedores/aprendizado";
 import { comDesfazer } from "@/lib/db/desfazer";
+import { rota } from "@/lib/rota";
 
 const bulkSchema = z.object({
   ids: z.array(z.string().trim().min(1)).min(1),
@@ -16,7 +17,7 @@ async function patchHandler(request: Request) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
   }
 
-  categorizarTransacoes({
+  await categorizarTransacoes({
     transacaoIds: parsed.data.ids,
     fornecedorId: parsed.data.fornecedorId,
     categoriaId: parsed.data.categoriaId,
@@ -26,4 +27,4 @@ async function patchHandler(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
-export const PATCH = comDesfazer("Categorizar transações", patchHandler);
+export const PATCH = rota(comDesfazer("Categorizar transações", patchHandler));

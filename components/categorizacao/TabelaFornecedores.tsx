@@ -27,7 +27,7 @@ export function TabelaFornecedores({
   const { categorias, subcategorias } = useCategorias();
 
   return (
-    <div className="mt-8">
+    <div className="mt-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-muted-foreground">Fornecedores</h2>
         <div className="flex items-center gap-2">

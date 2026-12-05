@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -17,7 +17,14 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Gestão de Gastos",
-  description: "Dashboard pessoal de gestão de gastos, uso local",
+  description: "Dashboard pessoal de gestão de gastos",
+  appleWebApp: { capable: true, title: "Gastos", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0F3D30",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -51,7 +51,17 @@ export function CategorizacaoScreen() {
         />
       </div>
 
-      <div className="mt-4">
+      <TabelaFornecedores
+        fornecedores={fornecedores}
+        busca={busca}
+        onBuscaChange={setBusca}
+        onNovo={() => setModalFornecedor({ modo: "novo" })}
+        onEditar={(f) => setModalFornecedor({ modo: "editar", fornecedor: f })}
+        onMesclar={setFornecedorParaMesclar}
+        onExcluir={setFornecedorParaExcluir}
+      />
+
+      <div className="mt-8">
         <ArvoreCategorias
           categorias={categorias}
           subcategorias={subcategorias}
@@ -71,16 +81,6 @@ export function CategorizacaoScreen() {
           }
         />
       </div>
-
-      <TabelaFornecedores
-        fornecedores={fornecedores}
-        busca={busca}
-        onBuscaChange={setBusca}
-        onNovo={() => setModalFornecedor({ modo: "novo" })}
-        onEditar={(f) => setModalFornecedor({ modo: "editar", fornecedor: f })}
-        onMesclar={setFornecedorParaMesclar}
-        onExcluir={setFornecedorParaExcluir}
-      />
 
       <CategoriaModal
         estado={modalCategoria}
