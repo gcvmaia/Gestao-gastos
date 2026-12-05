@@ -61,7 +61,10 @@ export function rotaAtalho<R extends Request, A extends unknown[]>(
     }
     if (!banco) {
       return NextResponse.json(
-        { erro: "Chave do atalho inválida. Gere uma nova no app (Atalho do iPhone)." },
+        {
+          erro: "Chave do atalho inválida. Gere uma nova no app (Atalho do iPhone).",
+          mensagem: "Erro: chave do atalho inválida. Gere uma nova no app.",
+        },
         { status: 401 }
       );
     }

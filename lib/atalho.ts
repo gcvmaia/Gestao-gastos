@@ -106,10 +106,11 @@ export async function dadosParaAtalho() {
   };
 }
 
-export const OUTRO = "Outro…";
+export const OUTRO = "+ Outro fornecedor";
 export const NOVA_CATEGORIA = "+ Nova categoria";
 export const NOVA_SUBCATEGORIA = "+ Nova subcategoria";
-export const MARCA_DE_SEMPRE = "✓ ";
+// Textos fáceis de digitar nas condições "Se" do app Atalhos.
+export const MARCA_DE_SEMPRE = "De sempre: ";
 
 /** Opções da tela "Qual categoria?": a de sempre do fornecedor em cima. */
 export async function opcoesCategoria(fornecedor: string | null) {
@@ -155,7 +156,7 @@ export async function lancarPorNome(entrada: {
   subcategoria?: string | null;
   data?: string | null;
 }) {
-  let categoriaNome = (entrada.categoria?.trim() || "").replace(/^✓\s*/, "");
+  let categoriaNome = (entrada.categoria?.trim() || "").replace(/^(✓\s*|De sempre:\s*)/i, "");
   let subNome = entrada.subcategoria?.trim() || "";
   if (categoriaNome.includes(" · ") && !subNome) {
     [categoriaNome, subNome] = categoriaNome.split(" · ").map((p) => p.trim());

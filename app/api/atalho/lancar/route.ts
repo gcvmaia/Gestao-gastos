@@ -15,12 +15,12 @@ async function _POST(request: Request) {
   try {
     corpo = await request.json();
   } catch {
-    return NextResponse.json({ erro: "Corpo inválido." }, { status: 400 });
+    return NextResponse.json({ erro: "Corpo inválido.", mensagem: "Erro: o atalho mandou dados inválidos." }, { status: 400 });
   }
   const valor = lerValor(corpo.valor);
   const fornecedor = typeof corpo.fornecedor === "string" ? corpo.fornecedor.trim() : "";
-  if (!valor) return NextResponse.json({ erro: "Valor inválido." }, { status: 400 });
-  if (!fornecedor) return NextResponse.json({ erro: "Informe o fornecedor." }, { status: 400 });
+  if (!valor) return NextResponse.json({ erro: "Valor inválido.", mensagem: "Erro: valor inválido." }, { status: 400 });
+  if (!fornecedor) return NextResponse.json({ erro: "Informe o fornecedor.", mensagem: "Erro: faltou o fornecedor." }, { status: 400 });
 
   const criada = await lancarPorNome({
     valor,
