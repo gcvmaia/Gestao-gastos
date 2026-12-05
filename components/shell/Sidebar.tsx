@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, PieChart, Receipt, Tags, type LucideIcon } from "lucide-react";
+import { LogOut, PieChart, Plus, Receipt, Tags, type LucideIcon } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -8,9 +8,10 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-export type Tela = "extrato" | "categorizacao" | "resumo";
+export type Tela = "lancar" | "extrato" | "categorizacao" | "resumo";
 
-const ITENS: { id: Tela; label: string; icon: LucideIcon }[] = [
+const ITENS: { id: Tela; label: string; icon: LucideIcon; soCelular?: boolean }[] = [
+  { id: "lancar", label: "Lançar gasto", icon: Plus, soCelular: true },
   { id: "extrato", label: "Extrato", icon: Receipt },
   { id: "categorizacao", label: "Categorização", icon: Tags },
   { id: "resumo", label: "Resumo", icon: PieChart },
@@ -36,13 +37,12 @@ export function Sidebar({
     <>
       <div
         aria-hidden="true"
-        className="fixed top-6 left-3 z-40 hidden h-14 w-14 items-center justify-center rounded-2xl text-2xl font-bold text-white shadow-lg shadow-black/10 md:flex"
-        style={{ backgroundColor: VERDE }}
+        className="fixed top-6 left-5 z-40 hidden h-10 w-10 items-center justify-center rounded-full bg-black text-lg font-semibold text-white shadow-md shadow-black/20 md:flex"
       >
         M
       </div>
       <nav
-        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-row items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/10 md:top-[5.5rem] md:bottom-6 md:left-3 md:w-14 md:translate-x-0 md:flex-col md:px-0 md:py-3"
+        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-row items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/10 md:top-[4.5rem] md:bottom-6 md:left-3 md:w-14 md:translate-x-0 md:flex-col md:px-0 md:py-3"
         style={{ backgroundColor: VERDE }}
       >
         {ITENS.map((item) => {
@@ -55,7 +55,8 @@ export function Sidebar({
                 aria-label={item.label}
                 className={cn(
                   "flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
-                  isAtivo ? "bg-white/[0.14]" : "hover:bg-white/[0.08]"
+                  isAtivo ? "bg-white/[0.14]" : "hover:bg-white/[0.08]",
+                  item.soCelular && "md:hidden"
                 )}
               >
                 <Icon
