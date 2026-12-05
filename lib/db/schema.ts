@@ -96,13 +96,29 @@ export type StatusTransacao = (typeof STATUS_TRANSACAO)[number];
 export const ORIGEM_SUGESTAO = ["exata", "parcial"] as const;
 export type OrigemSugestao = (typeof ORIGEM_SUGESTAO)[number];
 
+/** De onde veio o lançamento: importação de extrato ou lançado à mão (app/atalho do celular). */
+export const ORIGEM_LANCAMENTO = ["extrato", "manual"] as const;
+export type OrigemLancamento = (typeof ORIGEM_LANCAMENTO)[number];
+
+/**
+ * Conciliação entre o que foi lançado à mão e o extrato importado:
+ * - "novo": veio no extrato e não batia com nada lançado à mão (revisar);
+ * - "sem_extrato": lançado à mão e não achado no extrato do período (revisar);
+ * - "revisado": já revisado pelo usuário (não volta a ser destacado);
+ * - null: nada a revisar.
+ */
+export const REVISAO_CONCILIACAO = ["novo", "sem_extrato", "revisado"] as const;
+export type RevisaoConciliacao = (typeof REVISAO_CONCILIACAO)[number];
+
 export const extratoTransacoes = sqliteTable(
   "extrato_transacoes",
   {
     id: text("id").primaryKey(),
-    importacaoId: text("importacao_id")
-      .notNull()
-      .references(() => extratoImportacoes.id, { onDelete: "cascade" }),
+    // null = lançamento manual ainda não casado com nenhum extrato.
+    importacaoId: text("importacao_id").references(
+      () => extratoImportacoes.id,
+      { onDelete: "cascade" }
+    ),
     data: text("data").notNull(),
     descricaoBruta: text("descricao_bruta").notNull(),
     valor: real("valor").notNull(),
@@ -121,6 +137,10 @@ export const extratoTransacoes = sqliteTable(
     moedaOriginal: text("moeda_original"),
     valorOriginal: real("valor_original"),
     cotacaoUsada: real("cotacao_usada"),
+    origem: text("origem", { enum: ORIGEM_LANCAMENTO }).notNull().default("extrato"),
+    revisao: text("revisao", { enum: REVISAO_CONCILIACAO }),
+    /** Quando foi lançado à mão (ISO). */
+    lancadoEm: text("lancado_em"),
   },
   (table) => [
     index("extrato_transacoes_importacao_id_idx").on(table.importacaoId),

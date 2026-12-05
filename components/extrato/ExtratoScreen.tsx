@@ -1,6 +1,8 @@
 "use client";
 
+import { Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { IndicatorLine } from "@/components/shared/IndicatorBar";
 import type { StatusTransacao } from "@/lib/db/schema";
 import type {
@@ -17,6 +19,7 @@ import {
 } from "./FiltrosExtrato";
 import { HistoricoImportacoes } from "./HistoricoImportacoes";
 import { ImportModal } from "./ImportModal";
+import { LancarGastoModal } from "./LancarGastoModal";
 import { RemoverImportacaoModal } from "./RemoverImportacaoModal";
 import { RemoverTransacaoModal } from "./RemoverTransacaoModal";
 import { TabelaTransacoes } from "./TabelaTransacoes";
@@ -31,6 +34,7 @@ export function ExtratoScreen() {
   const [transacaoParaRemover, setTransacaoParaRemover] =
     useState<TransacaoExpandida | null>(null);
   const [arquivoImportando, setArquivoImportando] = useState<File | null>(null);
+  const [lancando, setLancando] = useState(false);
   const [importacaoParaRemover, setImportacaoParaRemover] =
     useState<ExtratoImportacao | null>(null);
 
@@ -88,10 +92,22 @@ export function ExtratoScreen() {
 
   // Indicadores refletem os filtros ativos (exceto status, que é o próprio
   // recorte aplicado na tabela abaixo — ver telas/interface-extrato.md).
+  const precisaRevisar = (t: TransacaoExpandida) =>
+    t.revisao === "novo" || t.revisao === "sem_extrato";
+
   const transacoesFiltradas =
     filtros.status === "todos"
       ? transacoesTodas
-      : transacoesTodas.filter((t) => t.status === filtros.status);
+      : filtros.status === "revisar"
+        ? transacoesTodas.filter(precisaRevisar)
+        : transacoesTodas.filter((t) => t.status === filtros.status);
+
+  const conciliacao = {
+    novos: transacoesTodas.filter((t) => t.revisao === "novo").length,
+    semExtrato: transacoesTodas.filter((t) => t.revisao === "sem_extrato").length,
+    casados: transacoesTodas.filter((t) => t.origem === "manual" && t.importacaoId !== null).length,
+  };
+  const totalRevisar = conciliacao.novos + conciliacao.semExtrato;
 
   const contagens = {
     confirmadas: transacoesTodas.filter((t) => t.status === "confirmada").length,
@@ -126,6 +142,20 @@ export function ExtratoScreen() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: novoStatus }),
+    });
+    carregarTransacoes();
+  }
+
+  async function aprovarRevisao(t: TransacaoExpandida) {
+    // Sem categoria não dá pra aprovar às cegas: abre a edição.
+    if (!t.categoria || !t.subcategoria) {
+      setModalEdicao(t);
+      return;
+    }
+    await fetch(`/api/transacoes/${t.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ aprovarRevisao: true }),
     });
     carregarTransacoes();
   }
@@ -173,6 +203,16 @@ export function ExtratoScreen() {
               label: "extratos importados",
               valor: importacoes.length,
             },
+            ...(totalRevisar > 0
+              ? [
+                  {
+                    chave: "revisar",
+                    label: "para revisar",
+                    valor: totalRevisar,
+                    onClick: () => setFiltros((f) => ({ ...f, status: "revisar" })),
+                  },
+                ]
+              : []),
           ]}
         />
       </div>
@@ -183,8 +223,54 @@ export function ExtratoScreen() {
           onChange={setFiltros}
           fornecedores={fornecedores}
           onArquivoSelecionado={setArquivoImportando}
+          onLancar={() => setLancando(true)}
         />
       </div>
+
+      {totalRevisar > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+            <Smartphone className="h-4 w-4" />
+          </span>
+          <div className="min-w-[280px] flex-1">
+            <p className="text-base font-semibold">
+              Extrato conciliado com o que você lançou
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {conciliacao.casados} batem com seus lançamentos
+              {conciliacao.novos > 0 ? (
+                <>
+                  {" · "}
+                  <span className="font-semibold text-amber-900">
+                    {conciliacao.novos} {conciliacao.novos === 1 ? "novo" : "novos"} do extrato
+                  </span>
+                </>
+              ) : null}
+              {conciliacao.semExtrato > 0 ? (
+                <>
+                  {" · "}
+                  <span className="font-semibold text-sky-900">
+                    {conciliacao.semExtrato} lançado{conciliacao.semExtrato === 1 ? "" : "s"} por você e não achado{conciliacao.semExtrato === 1 ? "" : "s"} no extrato
+                  </span>
+                </>
+              ) : null}
+              . Os novos só entram no Resumo depois de confirmados.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setFiltros((f) => ({
+                ...f,
+                status: f.status === "revisar" ? "todos" : "revisar",
+              }))
+            }
+          >
+            {filtros.status === "revisar" ? "Mostrar tudo" : "Mostrar só o que revisar"}
+          </Button>
+        </div>
+      ) : null}
 
       <div className="mt-4">
         <TabelaTransacoes
@@ -196,6 +282,7 @@ export function ExtratoScreen() {
           onRecusarSugestao={recusarSugestao}
           onEditar={setModalEdicao}
           onRemover={setTransacaoParaRemover}
+          onAprovar={aprovarRevisao}
           temImportacao={importacoes.length > 0}
         />
       </div>
@@ -219,6 +306,13 @@ export function ExtratoScreen() {
       ) : null}
 
       <HistoricoImportacoes importacoes={importacoes} onRemover={setImportacaoParaRemover} />
+
+      <LancarGastoModal
+        aberto={lancando}
+        fornecedores={fornecedores}
+        onClose={() => setLancando(false)}
+        onLancado={recarregarTudo}
+      />
 
       <ImportModal
         arquivo={arquivoImportando}

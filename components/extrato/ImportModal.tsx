@@ -161,8 +161,17 @@ export function ImportModal({
         }),
       });
       if (!res.ok) throw new Error();
+      const criada: {
+        conciliacao?: { casados: number; novos: number; semExtrato: number };
+      } = await res.json();
+      const c = criada.conciliacao;
 
-      toast.success(`Importação confirmada — ${transacoes.length} transações.`);
+      toast.success(`Importação confirmada — ${transacoes.length} transações.`, {
+        description:
+          c && c.casados + c.novos + c.semExtrato > 0
+            ? `${c.casados} bateram com o que você lançou · ${c.novos} novos do extrato · ${c.semExtrato} lançados por você e não achados.`
+            : undefined,
+      });
       onImportado();
       fechar();
     } catch {

@@ -17,7 +17,7 @@ function Conteudo() {
   return (
     <>
       <Sidebar ativo={activeTab} onSelect={setActiveTab} />
-      <main className="ml-14 min-h-screen px-6 py-6">
+      <main className="ml-[4.75rem] min-h-screen px-6 py-6">
         <div className="mb-2 flex justify-end">
           <BotaoVoltar />
         </div>

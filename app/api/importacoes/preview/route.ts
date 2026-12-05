@@ -155,6 +155,8 @@ export async function POST(request: Request) {
         valorBRL !== null &&
         transacoesExistentes.some(
           (t) =>
+            // Lançamento à mão ainda sem extrato não é duplicado: vai ser casado na importação.
+            !(t.origem === "manual" && t.importacaoId === null) &&
             t.data === linha.data &&
             t.fornecedorId === sugestao.fornecedorId &&
             Math.abs(t.valor - valorBRL) < 0.01

@@ -4,6 +4,8 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import type { StatusTransacao } from "@/lib/db/schema";
 import type { TransacaoExpandida } from "@/lib/types";
+import { comDesfazer } from "@/lib/db/desfazer";
+import { criarLancamentoManual, lancamentoSchema } from "@/lib/lancamento-manual";
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -75,7 +77,10 @@ export async function GET(request: NextRequest) {
       eq(schema.extratoTransacoes.subcategoriaId, schema.subcategorias.id)
     )
     .where(condicoes.length > 0 ? and(...condicoes) : undefined)
-    .orderBy(desc(schema.extratoTransacoes.data))
+    .orderBy(
+      desc(schema.extratoTransacoes.data),
+      desc(schema.extratoTransacoes.lancadoEm)
+    )
     .all();
 
   let resultado: TransacaoExpandida[] = linhas.map((l) => ({
@@ -106,3 +111,23 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json(resultado);
 }
+
+// Lançar um gasto à mão (sem extrato). Quando o extrato do período for
+// importado, o app tenta casar este lançamento com a linha do banco.
+async function postHandler(request: Request) {
+  const parsed = lancamentoSchema.safeParse(await request.json());
+  if (!parsed.success) {
+    return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
+  }
+  try {
+    const criada = criarLancamentoManual(parsed.data);
+    return NextResponse.json(criada, { status: 201 });
+  } catch (e) {
+    return NextResponse.json(
+      { erro: e instanceof Error ? e.message : "Erro ao lançar" },
+      { status: 400 }
+    );
+  }
+}
+
+export const POST = comDesfazer("Lançar gasto", postHandler);

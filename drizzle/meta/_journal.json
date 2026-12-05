@@ -29,6 +29,13 @@
       "when": 1791570000000,
       "tag": "0003_metas_gerais",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1791580000000,
+      "tag": "0004_lancamentos_manuais",
+      "breakpoints": true
     }
   ]
 }

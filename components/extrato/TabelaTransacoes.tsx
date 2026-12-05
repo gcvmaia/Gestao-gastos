@@ -1,7 +1,9 @@
 "use client";
 
+import { Check, Pencil, Smartphone } from "lucide-react";
 import { CategoriaBadge } from "@/components/shared/CategoriaBadge";
 import { BotaoLixeira } from "@/components/shared/BotaoLixeira";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
@@ -25,6 +27,13 @@ const formatadorData = new Intl.DateTimeFormat("pt-BR", {
   month: "2-digit",
   year: "numeric",
 });
+const formatadorHora = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
@@ -39,6 +48,7 @@ export function TabelaTransacoes({
   onRecusarSugestao,
   onEditar,
   onRemover,
+  onAprovar,
   temImportacao,
 }: {
   transacoes: TransacaoExpandida[];
@@ -49,6 +59,7 @@ export function TabelaTransacoes({
   onRecusarSugestao: (id: string) => void;
   onEditar: (transacao: TransacaoExpandida) => void;
   onRemover: (transacao: TransacaoExpandida) => void;
+  onAprovar: (transacao: TransacaoExpandida) => void;
   temImportacao: boolean;
 }) {
   if (transacoes.length === 0) {
@@ -95,11 +106,18 @@ export function TabelaTransacoes({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {transacoes.map((t) => (
+          {transacoes.map((t) => {
+            const revisar = t.revisao === "novo" || t.revisao === "sem_extrato";
+            const manualSemExtrato = t.origem === "manual" && t.importacaoId === null;
+            return (
             <TableRow
               key={t.id}
               onClick={() => onEditar(t)}
-              className="cursor-pointer"
+              className={cn(
+                "cursor-pointer",
+                t.revisao === "novo" && "bg-amber-50 hover:bg-amber-100/70",
+                t.revisao === "sem_extrato" && "bg-sky-50 hover:bg-sky-100/70"
+              )}
             >
               <TableCell onClick={(e) => e.stopPropagation()}>
                 <Checkbox
@@ -111,16 +129,39 @@ export function TabelaTransacoes({
               <TableCell className="whitespace-nowrap">
                 {formatadorData.format(new Date(`${t.data}T00:00:00`))}
               </TableCell>
-              <TableCell className="max-w-[220px] truncate font-medium">
-                {t.fornecedor?.nome ?? (
-                  <span className="font-normal text-muted-foreground">Sem fornecedor</span>
-                )}
+              <TableCell className="max-w-[220px] font-medium">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate">
+                    {t.fornecedor?.nome ?? (
+                      <span className="font-normal text-muted-foreground">Sem fornecedor</span>
+                    )}
+                  </span>
+                  {t.origem === "manual" ? (
+                    <Tooltip>
+                      <TooltipTrigger className="inline-flex shrink-0 cursor-default text-muted-foreground">
+                        <Smartphone className="h-3.5 w-3.5" aria-label="Lançado por você" />
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {manualSemExtrato
+                          ? "Lançado por você, ainda sem extrato"
+                          : "Lançado por você e confirmado pelo extrato"}
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : null}
+                </span>
               </TableCell>
               <TableCell
                 className="max-w-[320px] truncate text-muted-foreground"
                 title={t.descricaoBruta}
               >
-                {t.descricaoBruta}
+                {manualSemExtrato ? (
+                  <span className="italic">
+                    Lançado por você
+                    {t.lancadoEm ? ` em ${formatadorHora.format(new Date(t.lancadoEm))}` : ""}
+                  </span>
+                ) : (
+                  t.descricaoBruta
+                )}
               </TableCell>
               <TableCell
                 className={cn(
@@ -151,18 +192,67 @@ export function TabelaTransacoes({
                 <CategoriaBadge categoria={t.categoria} subcategoria={t.subcategoria} />
               </TableCell>
               <TableCell onClick={(e) => e.stopPropagation()}>
+                <div className="flex flex-wrap items-center gap-2">
+                {t.revisao === "novo" ? (
+                  <Tooltip>
+                    <TooltipTrigger className="cursor-default rounded-full bg-amber-300 px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-amber-950">
+                      Novo do extrato
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      Veio no extrato e não batia com nada que você lançou. Aprove, edite ou remova.
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+                {t.revisao === "sem_extrato" ? (
+                  <Tooltip>
+                    <TooltipTrigger className="cursor-default rounded-full bg-sky-200 px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-sky-950">
+                      Não achei no extrato
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      Você lançou, mas o extrato importado não tem esse valor perto dessa data. Pode ter sido em dinheiro, em outra conta ou digitado errado.
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
                 <StatusFlag
                   status={t.status}
                   possivelDuplicado={t.possivelDuplicado}
                   onToggle={() => onToggleFlag(t.id, t.status)}
                   onRecusar={() => onRecusarSugestao(t.id)}
                 />
+                </div>
               </TableCell>
               <TableCell onClick={(e) => e.stopPropagation()}>
-                <BotaoLixeira onClick={() => onRemover(t)} rotulo="Remover transação" />
+                <div className="flex items-center justify-end gap-1">
+                  {revisar ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-8 w-8 border-emerald-300 p-0 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                        aria-label="Aprovar"
+                        title="Aprovar"
+                        onClick={() => onAprovar(t)}
+                      >
+                        <Check className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-8 w-8 p-0"
+                        aria-label="Editar"
+                        title="Editar"
+                        onClick={() => onEditar(t)}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                    </>
+                  ) : null}
+                  <BotaoLixeira onClick={() => onRemover(t)} rotulo="Remover transação" />
+                </div>
               </TableCell>
             </TableRow>
-          ))}
+            );
+          })}
         </TableBody>
       </Table>
     </div>

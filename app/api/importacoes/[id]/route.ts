@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
@@ -20,9 +20,22 @@ async function deleteHandler(
     return NextResponse.json({ erro: "Importação não encontrada" }, { status: 404 });
   }
 
-  db.delete(schema.extratoImportacoes)
-    .where(eq(schema.extratoImportacoes.id, id))
-    .run();
+  db.transaction((tx) => {
+    // Lançamentos feitos à mão que tinham casado com este extrato não somem:
+    // voltam a ser só lançamentos manuais.
+    tx.update(schema.extratoTransacoes)
+      .set({ importacaoId: null, revisao: null })
+      .where(
+        and(
+          eq(schema.extratoTransacoes.importacaoId, id),
+          eq(schema.extratoTransacoes.origem, "manual")
+        )
+      )
+      .run();
+    tx.delete(schema.extratoImportacoes)
+      .where(eq(schema.extratoImportacoes.id, id))
+      .run();
+  });
 
   return NextResponse.json({ ok: true });
 }

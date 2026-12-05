@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { useRef } from "react";
 import { useCategorias } from "@/components/shared/CategoriasProvider";
 import { FilterPill } from "@/components/shared/FilterPill";
@@ -18,7 +18,8 @@ export type FiltrosExtratoState = {
   valorMax: string;
   categoriaIds: string[];
   subcategoriaIds: string[];
-  status: StatusTransacao | "todos";
+  /** "revisar": só as linhas destacadas pela conciliação. */
+  status: StatusTransacao | "todos" | "revisar";
   fornecedorTexto: string;
 };
 
@@ -33,11 +34,12 @@ export const FILTROS_VAZIOS: FiltrosExtratoState = {
   fornecedorTexto: "",
 };
 
-const OPCOES_STATUS: { valor: StatusTransacao | "todos"; label: string }[] = [
+const OPCOES_STATUS: { valor: FiltrosExtratoState["status"]; label: string }[] = [
   { valor: "todos", label: "Todos" },
   { valor: "confirmada", label: "Confirmada" },
   { valor: "sugerida", label: "Sugerida" },
   { valor: "pendente", label: "Pendente" },
+  { valor: "revisar", label: "Para revisar" },
 ];
 
 export function FiltrosExtrato({
@@ -45,11 +47,13 @@ export function FiltrosExtrato({
   onChange,
   fornecedores,
   onArquivoSelecionado,
+  onLancar,
 }: {
   filtros: FiltrosExtratoState;
   onChange: (filtros: FiltrosExtratoState) => void;
   fornecedores: Fornecedor[];
   onArquivoSelecionado: (arquivo: File) => void;
+  onLancar: () => void;
 }) {
   const { categorias, subcategorias } = useCategorias();
   const inputArquivoRef = useRef<HTMLInputElement>(null);
@@ -200,7 +204,16 @@ export function FiltrosExtrato({
         ))}
       </datalist>
 
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-9 gap-1.5"
+          onClick={onLancar}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Lançar gasto
+        </Button>
         <input
           ref={inputArquivoRef}
           type="file"

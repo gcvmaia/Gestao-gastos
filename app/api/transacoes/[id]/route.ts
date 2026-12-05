@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
@@ -15,6 +15,22 @@ const edicaoSchema = z.object({
 const toggleSchema = z.object({
   status: z.enum(["sugerida", "confirmada"]),
 });
+
+const aprovarSchema = z.object({ aprovarRevisao: z.literal(true) });
+
+// Destaques da conciliação ("Novo do extrato" / "Não achei no extrato"):
+// qualquer edição/confirmação conta como revisão feita.
+function marcarRevisado(id: string) {
+  db.update(schema.extratoTransacoes)
+    .set({ revisao: "revisado" })
+    .where(
+      and(
+        eq(schema.extratoTransacoes.id, id),
+        inArray(schema.extratoTransacoes.revisao, ["novo", "sem_extrato"])
+      )
+    )
+    .run();
+}
 
 // Dois usos no mesmo endpoint (ver telas/interface-extrato.md): edição
 // completa (fornecedor/categoria/subcategoria) ou toggle da flag de
@@ -34,15 +50,17 @@ async function deleteHandler(
     return NextResponse.json({ erro: "Transação não encontrada" }, { status: 404 });
   }
 
+  const importacaoId = transacao.importacaoId;
   db.transaction((tx) => {
     tx.delete(schema.extratoTransacoes)
       .where(eq(schema.extratoTransacoes.id, id))
       .run();
+    if (!importacaoId) return;
     tx.update(schema.extratoImportacoes)
       .set({
         quantidadeTransacoes: sql`max(${schema.extratoImportacoes.quantidadeTransacoes} - 1, 0)`,
       })
-      .where(eq(schema.extratoImportacoes.id, transacao.importacaoId))
+      .where(eq(schema.extratoImportacoes.id, importacaoId))
       .run();
   });
 
@@ -65,7 +83,21 @@ async function patchHandler(
     return NextResponse.json({ erro: "Transação não encontrada" }, { status: 404 });
   }
 
-  if (body && typeof body === "object" && "fornecedorId" in body) {
+  if (body && typeof body === "object" && "aprovarRevisao" in body) {
+    // ✓ na linha destacada: aceita como está. Com categoria, já confirma.
+    if (!aprovarSchema.safeParse(body).success) {
+      return NextResponse.json({ erro: "Corpo inválido" }, { status: 400 });
+    }
+    db.update(schema.extratoTransacoes)
+      .set({
+        revisao: "revisado",
+        ...(transacao.categoriaId && transacao.subcategoriaId
+          ? { status: "confirmada" as const }
+          : {}),
+      })
+      .where(eq(schema.extratoTransacoes.id, id))
+      .run();
+  } else if (body && typeof body === "object" && "fornecedorId" in body) {
     const parsed = edicaoSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
@@ -76,6 +108,7 @@ async function patchHandler(
       categoriaId: parsed.data.categoriaId,
       subcategoriaId: parsed.data.subcategoriaId,
     });
+    marcarRevisado(id);
   } else if (body && typeof body === "object" && body.recusarSugestao === true) {
     // "✕" na etiqueta Sugerida: a sugestão sai da linha, que volta a Pendente.
     if (transacao.status !== "sugerida") {
@@ -103,6 +136,7 @@ async function patchHandler(
       .set({ status: parsed.data.status })
       .where(eq(schema.extratoTransacoes.id, id))
       .run();
+    if (parsed.data.status === "confirmada") marcarRevisado(id);
   }
 
   const atualizada = db

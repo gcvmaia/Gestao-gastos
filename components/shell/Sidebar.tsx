@@ -25,7 +25,7 @@ export function Sidebar({
 }) {
   return (
     <nav
-      className="fixed top-0 left-0 z-40 flex h-screen w-14 flex-col items-center gap-2 py-4"
+      className="fixed top-6 left-3 z-40 flex w-14 flex-col items-center gap-2 rounded-2xl py-3 shadow-lg shadow-black/10"
       style={{ backgroundColor: "#0F3D30" }}
     >
       {ITENS.map((item) => {

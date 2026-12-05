@@ -93,7 +93,7 @@ export function EditarTransacaoModal({
         </>
       }
     >
-      {transacao ? (
+      {transacao && transacao.descricaoBruta ? (
         <div className="mb-3 space-y-1">
           <p className="text-sm font-medium">Descrição do extrato</p>
           <p className="rounded-lg bg-muted px-3 py-2 text-base">{transacao.descricaoBruta}</p>
