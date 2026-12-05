@@ -7,6 +7,13 @@ import { principalPronto } from "@/lib/db/principal";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  if (!loginAtivo && process.env.VERCEL) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-6 text-center text-base text-muted-foreground">
+        O app ainda está sendo configurado. Volte em alguns minutos.
+      </main>
+    );
+  }
   if (loginAtivo) {
     await principalPronto();
     const sessao = await auth().api.getSession({ headers: await headers() });

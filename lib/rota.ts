@@ -11,6 +11,8 @@ import { bancoDoUsuario } from "@/lib/db/provisionar";
  */
 export async function bancoDaRequisicao(): Promise<Banco | null> {
   if (!loginAtivo) {
+    // Na nuvem, nunca roda sem login (senão o app ficaria aberto para qualquer um).
+    if (process.env.VERCEL) return null;
     return abrirBanco(process.env.DATABASE_URL ?? caminhoLocal("data/gestao-gastos.db"));
   }
   const sessao = await auth().api.getSession({ headers: await headers() });
