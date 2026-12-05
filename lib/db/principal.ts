@@ -21,7 +21,7 @@ function criar() {
   if (url.startsWith("file:")) {
     fs.mkdirSync(path.dirname(url.slice("file:".length)), { recursive: true });
   }
-  const client = createClient({ url, authToken: process.env.AUTH_DATABASE_TOKEN });
+  const client = createClient({ url, authToken: process.env.AUTH_DATABASE_TOKEN ?? process.env.TURSO_GROUP_TOKEN });
   const banco = drizzle(client, { schema: authSchema });
   const pronto = (async () => {
     for (const sql of authSchema.TABELAS_AUTH_SQL) await client.execute(sql);
