@@ -6,6 +6,7 @@ import { CategorizacaoScreen } from "@/components/categorizacao/CategorizacaoScr
 import { ExtratoScreen } from "@/components/extrato/ExtratoScreen";
 import { ResumoScreen } from "@/components/resumo/ResumoScreen";
 import { CategoriasProvider } from "@/components/shared/CategoriasProvider";
+import { BotaoAtalho } from "@/components/shell/BotaoAtalho";
 import { BotaoTrazerDados } from "@/components/shell/BotaoTrazerDados";
 import { BotaoVoltar } from "@/components/shell/BotaoVoltar";
 import { DesfazerProvider, useDesfazer } from "@/components/shell/DesfazerProvider";
@@ -46,9 +47,12 @@ function Conteudo({ comLogin }: { comLogin: boolean }) {
       <main className="min-h-screen px-4 pt-6 pb-24 md:ml-[4.75rem] md:px-6 md:pb-6">
         <div className="mb-2 flex justify-end gap-2">
           {comLogin ? (
-            <span className="hidden md:inline-flex">
-              <BotaoTrazerDados />
-            </span>
+            <>
+              <BotaoAtalho />
+              <span className="hidden md:inline-flex">
+                <BotaoTrazerDados />
+              </span>
+            </>
           ) : null}
           <BotaoVoltar />
         </div>
