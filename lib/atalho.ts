@@ -97,11 +97,41 @@ export async function dadosParaAtalho() {
   }
 
   return {
+    // Pronto para "Escolher da lista": mais usados primeiro e "Outro…" no fim.
+    opcoes: [...ordenados.map((f) => f.nome), OUTRO],
     fornecedores: ordenados.map((f) => f.nome),
     categoriaDoFornecedor,
     categorias: listaCategorias.map((c) => c.nome),
     subcategorias: subcategoriasPorCategoria,
   };
+}
+
+export const OUTRO = "Outro…";
+export const NOVA_CATEGORIA = "+ Nova categoria";
+export const NOVA_SUBCATEGORIA = "+ Nova subcategoria";
+export const MARCA_DE_SEMPRE = "✓ ";
+
+/** Opções da tela "Qual categoria?": a de sempre do fornecedor em cima. */
+export async function opcoesCategoria(fornecedor: string | null) {
+  const dados = await dadosParaAtalho();
+  const chave = fornecedor
+    ? Object.keys(dados.categoriaDoFornecedor).find((n) => chaveNome(n) === chaveNome(fornecedor))
+    : undefined;
+  const deSempre = chave ? dados.categoriaDoFornecedor[chave] : null;
+  return [
+    ...(deSempre ? [`${MARCA_DE_SEMPRE}${deSempre}`] : []),
+    ...dados.categorias,
+    NOVA_CATEGORIA,
+  ];
+}
+
+/** Opções da tela "Subcategoria" para uma categoria. */
+export async function opcoesSubcategoria(categoria: string | null) {
+  const dados = await dadosParaAtalho();
+  const chave = categoria
+    ? Object.keys(dados.subcategorias).find((n) => chaveNome(n) === chaveNome(categoria))
+    : undefined;
+  return [...(chave ? dados.subcategorias[chave] : []), NOVA_SUBCATEGORIA];
 }
 
 /** Aceita 32.5, "32,50", "R$ 1.234,56". */
@@ -125,7 +155,7 @@ export async function lancarPorNome(entrada: {
   subcategoria?: string | null;
   data?: string | null;
 }) {
-  let categoriaNome = entrada.categoria?.trim() || "";
+  let categoriaNome = (entrada.categoria?.trim() || "").replace(/^✓\s*/, "");
   let subNome = entrada.subcategoria?.trim() || "";
   if (categoriaNome.includes(" · ") && !subNome) {
     [categoriaNome, subNome] = categoriaNome.split(" · ").map((p) => p.trim());
