@@ -57,7 +57,7 @@ O app tem 3 telas:
 ## Stack técnica
 
 - [Next.js](https://nextjs.org) (App Router) + TypeScript
-- SQLite via [Drizzle ORM](https://orm.drizzle.team) + `better-sqlite3`
+- SQLite via [Drizzle ORM](https://orm.drizzle.team) + `@libsql/client` (arquivo local ou Turso)
 - Tailwind CSS + [shadcn/ui](https://ui.shadcn.com) (sobre [Base UI](https://base-ui.com))
 - `papaparse` (CSV) e `exceljs` (XLS/XLSX) para parsing de extrato
 - `recharts` para os gráficos
