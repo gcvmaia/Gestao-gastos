@@ -1,0 +1,12 @@
+COMO ABRIR O APP (Mac)
+
+1. Descompacte o zip.
+2. Dê dois cliques em "Abrir app.command".
+   - Na primeira vez o Mac pode bloquear. Se isso acontecer: clique com o botão direito
+     no arquivo, escolha "Abrir" e confirme em "Abrir" de novo.
+   - Se pedir o Node.js, baixe a versão LTS em nodejs.org, instale e abra o arquivo de novo.
+3. Na primeira vez ele instala o que precisa (alguns minutos) e depois abre o navegador em
+   http://localhost:3000.
+4. Nas próximas vezes é só dar dois cliques de novo.
+
+Seus dados ficam só no seu computador. Para fechar o app, feche a janela preta do Terminal.

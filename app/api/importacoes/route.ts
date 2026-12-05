@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { comDesfazer } from "@/lib/db/desfazer";
 
 export async function GET() {
   const importacoes = db
@@ -37,7 +38,7 @@ const confirmarSchema = z.object({
 
 // Grava a importação confirmada (payload já ajustado pelo usuário no
 // preview — cotações editadas) em uma única transação SQL.
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   const parsed = confirmarSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
@@ -69,3 +70,5 @@ export async function POST(request: Request) {
     .get();
   return NextResponse.json(importacao, { status: 201 });
 }
+
+export const POST = comDesfazer("Importar extrato", postHandler);

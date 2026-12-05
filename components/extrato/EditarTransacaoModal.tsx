@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { ModalShell } from "@/components/shared/ModalShell";
 import { Button } from "@/components/ui/button";
 import { resolverFornecedorId } from "@/lib/client/categorizar";
-import type { Fornecedor, TransacaoExpandida } from "@/lib/types";
+import { sugerirNomeFornecedor } from "@/lib/fornecedores/nome-sugerido";
+import type { FornecedorComCategorias, TransacaoExpandida } from "@/lib/types";
 import {
   CATEGORIZACAO_VAZIA,
   SeletorCategorizacao,
@@ -19,7 +20,7 @@ export function EditarTransacaoModal({
   onSalvo,
 }: {
   transacao: TransacaoExpandida | null;
-  fornecedores: Fornecedor[];
+  fornecedores: FornecedorComCategorias[];
   onClose: () => void;
   onSalvo: () => void;
 }) {
@@ -44,7 +45,8 @@ export function EditarTransacaoModal({
     if (!transacao) return;
     setSalvando(true);
     try {
-      const fornecedorId = await resolverFornecedorId(valor);
+      const grupo = crypto.randomUUID();
+      const fornecedorId = await resolverFornecedorId(valor, grupo);
       if (!fornecedorId) {
         toast.error("Não foi possível resolver o fornecedor.");
         return;
@@ -52,7 +54,7 @@ export function EditarTransacaoModal({
 
       const res = await fetch(`/api/transacoes/${transacao.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-grupo-desfazer": grupo },
         body: JSON.stringify({
           fornecedorId,
           categoriaId: valor.categoriaId,
@@ -91,11 +93,22 @@ export function EditarTransacaoModal({
         </>
       }
     >
+      {transacao ? (
+        <div className="mb-3 space-y-1">
+          <p className="text-sm font-medium">Descrição do extrato</p>
+          <p className="rounded-lg bg-muted px-3 py-2 text-base">{transacao.descricaoBruta}</p>
+        </div>
+      ) : null}
       <SeletorCategorizacao
         valor={valor}
         onChange={setValor}
         fornecedores={fornecedores}
         idPrefixo="editar"
+        nomeSugerido={
+          transacao && !transacao.fornecedor
+            ? sugerirNomeFornecedor(transacao.descricaoBruta)
+            : null
+        }
       />
     </ModalShell>
   );

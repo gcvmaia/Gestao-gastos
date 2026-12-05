@@ -4,16 +4,28 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { chaveNome } from "@/lib/nome";
+import { comDesfazer } from "@/lib/db/desfazer";
 
 const editarSchema = z.object({
   nome: z.string().trim().min(1).optional(),
   categoriaId: z.string().trim().min(1).nullable().optional(),
   subcategoriaId: z.string().trim().min(1).nullable().optional(),
+  // Lista COMPLETA de combinações do fornecedor (substitui a atual). A "principal"
+  // é categoriaId/subcategoriaId; se omitida, vale a primeira da lista.
+  categorias: z
+    .array(
+      z.object({
+        categoriaId: z.string().trim().min(1),
+        subcategoriaId: z.string().trim().min(1),
+      })
+    )
+    .optional(),
   variacoesAdicionar: z.array(z.string().trim().min(1)).optional(),
   atualizarConfirmadas: z.boolean().optional(),
 });
 
-export async function PATCH(
+async function patchHandler(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -32,10 +44,57 @@ export async function PATCH(
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
   }
 
-  const { variacoesAdicionar, atualizarConfirmadas, ...camposFornecedor } =
-    parsed.data;
+  const novoNome = parsed.data.nome;
+  if (novoNome) {
+    const duplicado = db
+      .select()
+      .from(schema.fornecedores)
+      .all()
+      .find((f) => f.id !== id && chaveNome(f.nome) === chaveNome(novoNome));
+    if (duplicado) {
+      return NextResponse.json(
+        { erro: `Já existe o fornecedor "${duplicado.nome}".` },
+        { status: 409 }
+      );
+    }
+  }
+
+  const {
+    variacoesAdicionar,
+    atualizarConfirmadas,
+    categorias: paresRecebidos,
+    ...camposRecebidos
+  } = parsed.data;
 
   db.transaction((tx) => {
+    let camposFornecedor = { ...camposRecebidos };
+    let lista: { categoriaId: string; subcategoriaId: string }[] | null = null;
+
+    if (paresRecebidos) {
+      const vistos = new Set<string>();
+      lista = paresRecebidos.filter((p) => {
+        if (vistos.has(p.subcategoriaId)) return false;
+        vistos.add(p.subcategoriaId);
+        return true;
+      });
+      const explicita =
+        camposFornecedor.categoriaId && camposFornecedor.subcategoriaId
+          ? {
+              categoriaId: camposFornecedor.categoriaId,
+              subcategoriaId: camposFornecedor.subcategoriaId,
+            }
+          : null;
+      const principal = explicita ?? lista[0] ?? null;
+      if (principal && !lista.some((p) => p.subcategoriaId === principal.subcategoriaId)) {
+        lista = [principal, ...lista];
+      }
+      camposFornecedor = {
+        ...camposFornecedor,
+        categoriaId: principal?.categoriaId ?? null,
+        subcategoriaId: principal?.subcategoriaId ?? null,
+      };
+    }
+
     if (Object.keys(camposFornecedor).length > 0) {
       tx.update(schema.fornecedores)
         .set(camposFornecedor)
@@ -49,11 +108,36 @@ export async function PATCH(
         .run();
     }
 
-    const categoriaId = camposFornecedor.categoriaId ?? fornecedor.categoriaId;
+    const categoriaId =
+      "categoriaId" in camposFornecedor
+        ? camposFornecedor.categoriaId
+        : fornecedor.categoriaId;
     const subcategoriaId =
-      camposFornecedor.subcategoriaId ?? fornecedor.subcategoriaId;
+      "subcategoriaId" in camposFornecedor
+        ? camposFornecedor.subcategoriaId
+        : fornecedor.subcategoriaId;
 
-    if (atualizarConfirmadas && categoriaId && subcategoriaId) {
+    if (lista) {
+      tx.delete(schema.fornecedorCategorias)
+        .where(eq(schema.fornecedorCategorias.fornecedorId, id))
+        .run();
+      for (const par of lista) {
+        tx.insert(schema.fornecedorCategorias)
+          .values({ id: randomUUID(), fornecedorId: id, ...par })
+          .run();
+      }
+    } else if (categoriaId && subcategoriaId) {
+      tx.insert(schema.fornecedorCategorias)
+        .values({ id: randomUUID(), fornecedorId: id, categoriaId, subcategoriaId })
+        .onConflictDoNothing()
+        .run();
+    }
+
+    // "Atualizar confirmadas" só faz sentido quando há uma única combinação:
+    // com várias, cada transação pode legitimamente estar numa delas.
+    const umaSoCombinacao = !lista || lista.length <= 1;
+
+    if (atualizarConfirmadas && umaSoCombinacao && categoriaId && subcategoriaId) {
       tx.update(schema.extratoTransacoes)
         .set({ categoriaId, subcategoriaId })
         .where(
@@ -74,7 +158,7 @@ export async function PATCH(
   return NextResponse.json(atualizado);
 }
 
-export async function DELETE(
+async function deleteHandler(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -99,3 +183,7 @@ export async function DELETE(
 
   return NextResponse.json({ ok: true });
 }
+
+export const PATCH = comDesfazer("Editar fornecedor", patchHandler);
+
+export const DELETE = comDesfazer("Excluir fornecedor", deleteHandler);

@@ -54,7 +54,7 @@ export function ExcluirFornecedorModal({
         </>
       }
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         As transações que já usavam esse fornecedor mantêm a categoria e subcategoria atuais,
         mas deixam de estar vinculadas a ele — voltam a mostrar o texto original do extrato.
         Isso não afeta a categorização já feita, só o reconhecimento automático futuro desse

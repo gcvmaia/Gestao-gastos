@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { chaveNome } from "@/lib/nome";
+import { comDesfazer } from "@/lib/db/desfazer";
 
 export async function GET(request: NextRequest) {
   const categoriaId = request.nextUrl.searchParams.get("categoriaId");
@@ -20,7 +22,7 @@ const criarSchema = z.object({
   icone: z.string().trim().min(1),
 });
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   const parsed = criarSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
@@ -35,6 +37,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: "Categoria não encontrada" }, { status: 404 });
   }
 
+  const existente = db
+    .select()
+    .from(schema.subcategorias)
+    .where(eq(schema.subcategorias.categoriaId, parsed.data.categoriaId))
+    .all()
+    .find((s) => chaveNome(s.nome) === chaveNome(parsed.data.nome));
+  if (existente) {
+    return NextResponse.json(
+      {
+        erro: `Já existe a subcategoria "${existente.nome}" nessa categoria.`,
+        existente,
+      },
+      { status: 409 }
+    );
+  }
+
   const subcategoria = {
     id: randomUUID(),
     categoriaId: parsed.data.categoriaId,
@@ -46,3 +64,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json(subcategoria, { status: 201 });
 }
+
+export const POST = comDesfazer("Criar subcategoria", postHandler);

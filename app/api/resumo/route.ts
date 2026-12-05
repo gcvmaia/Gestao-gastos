@@ -2,8 +2,9 @@ import { and, gte, lte } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
-import { gerarTextoAnalise } from "@/lib/resumo/analise";
+import { gerarAnaliseDetalhada } from "@/lib/resumo/analise-detalhada";
 import { calcularResumo } from "@/lib/resumo/calculos";
+import { calcularInsights } from "@/lib/resumo/insights";
 
 // Endpoint agregado único do Resumo — mantém a regra crítica "só
 // status = confirmada entra em qualquer cálculo" centralizada num único
@@ -12,6 +13,10 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const periodoDe = params.get("periodoDe");
   const periodoAte = params.get("periodoAte");
+  // Filtros por partes da data (combináveis): ano=2026, mes=10, dia=9.
+  const ano = params.get("ano");
+  const mes = params.get("mes");
+  const dia = params.get("dia");
 
   const condicoesPeriodo = [];
   if (periodoDe) condicoesPeriodo.push(gte(schema.extratoTransacoes.data, periodoDe));
@@ -21,13 +26,28 @@ export async function GET(request: NextRequest) {
     .select()
     .from(schema.extratoTransacoes)
     .where(condicoesPeriodo.length > 0 ? and(...condicoesPeriodo) : undefined)
-    .all();
+    .all()
+    .filter((t) => {
+      // data é "yyyy-MM-dd"
+      const [a, m, d] = t.data.split("-");
+      if (ano && a !== ano.padStart(4, "0")) return false;
+      if (mes && m !== mes.padStart(2, "0")) return false;
+      if (dia && d !== dia.padStart(2, "0")) return false;
+      return true;
+    });
+
+  // Anos que têm transações (pra montar o seletor), independente do filtro atual.
+  const todasTransacoes = db.select().from(schema.extratoTransacoes).all();
+  const anosDisponiveis = [
+    ...new Set(todasTransacoes.map((t) => t.data.slice(0, 4))),
+  ].sort((x, y) => Number(y) - Number(x));
 
   const confirmadas = todasNoPeriodo.filter((t) => t.status === "confirmada");
   const naoConfirmadas = todasNoPeriodo.length - confirmadas.length;
 
   const categorias = db.select().from(schema.categorias).all();
   const subcategorias = db.select().from(schema.subcategorias).all();
+  const fornecedores = db.select().from(schema.fornecedores).all();
 
   const resumo = calcularResumo(
     confirmadas,
@@ -35,7 +55,38 @@ export async function GET(request: NextRequest) {
     categorias,
     subcategorias
   );
-  const textoAnalise = gerarTextoAnalise(resumo);
+  const analise = gerarAnaliseDetalhada(
+    confirmadas,
+    categorias,
+    subcategorias,
+    fornecedores
+  );
 
-  return NextResponse.json({ ...resumo, textoAnalise });
+  const metas = db.select().from(schema.metas).all();
+  const insights = calcularInsights({
+    todas: todasTransacoes,
+    filtradas: todasNoPeriodo,
+    filtro: {
+      ano: ano ?? undefined,
+      mes: mes ?? undefined,
+      dia: dia ?? undefined,
+      periodoDe: periodoDe ?? undefined,
+      periodoAte: periodoAte ?? undefined,
+    },
+    categorias,
+    subcategorias,
+    fornecedores,
+    metas,
+  });
+
+  // Opções pro formulário de metas (categoria e, opcionalmente, subcategoria).
+  const opcoesMetas = categorias.map((c) => ({
+    id: c.id,
+    nome: c.nome,
+    subcategorias: subcategorias
+      .filter((s) => s.categoriaId === c.id)
+      .map((s) => ({ id: s.id, nome: s.nome })),
+  }));
+
+  return NextResponse.json({ ...resumo, analise, insights, opcoesMetas, anosDisponiveis });
 }

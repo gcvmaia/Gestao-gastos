@@ -25,7 +25,7 @@ export function FilterPill({
       <PopoverTrigger
         className={cn(
           buttonVariants({ variant: "outline", size: "sm" }),
-          "h-8 gap-1 rounded-full text-xs font-normal",
+          "h-8 gap-1 rounded-full text-sm font-normal",
           ativo && "border-primary/60 text-primary"
         )}
       >

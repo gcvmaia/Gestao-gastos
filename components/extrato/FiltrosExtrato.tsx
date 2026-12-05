@@ -94,7 +94,7 @@ export function FiltrosExtrato({
       <FilterPill label={periodoLabel} ativo={Boolean(filtros.periodoDe || filtros.periodoAte)}>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <Label className="text-xs">De</Label>
+            <Label className="text-sm">De</Label>
             <Input
               type="date"
               value={filtros.periodoDe}
@@ -102,7 +102,7 @@ export function FiltrosExtrato({
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Até</Label>
+            <Label className="text-sm">Até</Label>
             <Input
               type="date"
               value={filtros.periodoAte}
@@ -115,7 +115,7 @@ export function FiltrosExtrato({
       <FilterPill label={valorLabel} ativo={Boolean(filtros.valorMin || filtros.valorMax)}>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <Label className="text-xs">De (R$)</Label>
+            <Label className="text-sm">De (R$)</Label>
             <Input
               type="number"
               inputMode="decimal"
@@ -124,7 +124,7 @@ export function FiltrosExtrato({
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Até (R$)</Label>
+            <Label className="text-sm">Até (R$)</Label>
             <Input
               type="number"
               inputMode="decimal"
@@ -142,7 +142,7 @@ export function FiltrosExtrato({
         <div className="max-h-72 space-y-3 overflow-y-auto">
           {categorias.map((categoria) => (
             <div key={categoria.id} className="space-y-1.5">
-              <label className="flex items-center gap-2 text-sm font-medium">
+              <label className="flex items-center gap-2 text-base font-medium">
                 <Checkbox
                   checked={filtros.categoriaIds.includes(categoria.id)}
                   onCheckedChange={() => alternarCategoria(categoria.id)}
@@ -157,7 +157,7 @@ export function FiltrosExtrato({
                 {subcategorias
                   .filter((s) => s.categoriaId === categoria.id)
                   .map((sub) => (
-                    <label key={sub.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <label key={sub.id} className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Checkbox
                         checked={filtros.subcategoriaIds.includes(sub.id)}
                         onCheckedChange={() => alternarSubcategoria(sub.id)}
@@ -178,7 +178,7 @@ export function FiltrosExtrato({
               key={opcao.valor}
               type="button"
               onClick={() => onChange({ ...filtros, status: opcao.valor })}
-              className="flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted data-[ativo=true]:bg-muted data-[ativo=true]:font-medium"
+              className="flex w-full items-center rounded-md px-2 py-1.5 text-left text-base hover:bg-muted data-[ativo=true]:bg-muted data-[ativo=true]:font-medium"
               data-ativo={filtros.status === opcao.valor}
             >
               {opcao.label}
@@ -192,7 +192,7 @@ export function FiltrosExtrato({
         value={filtros.fornecedorTexto}
         onChange={(e) => onChange({ ...filtros, fornecedorTexto: e.target.value })}
         list="fornecedores-conhecidos"
-        className="h-8 w-48 text-xs"
+        className="h-9 w-48 text-base"
       />
       <datalist id="fornecedores-conhecidos">
         {fornecedores.map((f) => (
@@ -204,7 +204,7 @@ export function FiltrosExtrato({
         <input
           ref={inputArquivoRef}
           type="file"
-          accept=".csv,.xls,.xlsx"
+          accept=".csv,.xls,.xlsx,.pdf"
           className="hidden"
           onChange={(e) => {
             const arquivo = e.target.files?.[0];
@@ -214,7 +214,7 @@ export function FiltrosExtrato({
         />
         <Button
           size="sm"
-          className="h-8 gap-1.5"
+          className="h-9 gap-1.5"
           onClick={() => inputArquivoRef.current?.click()}
         >
           <Upload className="h-3.5 w-3.5" />

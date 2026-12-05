@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { DynamicIcon } from "@/components/shared/DynamicIcon";
+import { BotaoLixeira } from "@/components/shared/BotaoLixeira";
 import { Button } from "@/components/ui/button";
 import type { Categoria, Subcategoria } from "@/lib/types";
 
@@ -39,8 +40,8 @@ export function ArvoreCategorias({
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-muted-foreground">Categorias</h2>
-        <Button size="sm" variant="outline" className="h-7 gap-1" onClick={onNovaCategoria}>
+        <h2 className="text-base font-semibold text-muted-foreground">Categorias</h2>
+        <Button size="sm" variant="outline" className="h-8 gap-1" onClick={onNovaCategoria}>
           <Plus className="h-3.5 w-3.5" /> Nova categoria
         </Button>
       </div>
@@ -72,7 +73,7 @@ export function ArvoreCategorias({
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: categoria.cor }}
                 />
-                <span className="flex-1 text-sm font-medium">{categoria.nome}</span>
+                <span className="flex-1 text-base font-medium">{categoria.nome}</span>
                 {!categoria.protegida ? (
                   <div className="flex gap-1">
                     <Button
@@ -82,13 +83,7 @@ export function ArvoreCategorias({
                     >
                       Editar
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onExcluirCategoria(categoria)}
-                    >
-                      Excluir
-                    </Button>
+                    <BotaoLixeira onClick={() => onExcluirCategoria(categoria)} rotulo="Excluir" />
                   </div>
                 ) : null}
               </div>
@@ -96,7 +91,7 @@ export function ArvoreCategorias({
               {expandida ? (
                 <div className="space-y-1 border-t border-border-strong px-3 py-2 pl-9">
                   {subs.map((sub) => (
-                    <div key={sub.id} className="flex items-center gap-2 py-1 text-sm">
+                    <div key={sub.id} className="flex items-center gap-2 py-1 text-base">
                       <DynamicIcon
                         name={sub.icone}
                         className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
@@ -111,13 +106,7 @@ export function ArvoreCategorias({
                           >
                             Editar
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onExcluirSubcategoria(sub)}
-                          >
-                            Excluir
-                          </Button>
+                          <BotaoLixeira onClick={() => onExcluirSubcategoria(sub)} rotulo="Excluir" />
                         </div>
                       ) : null}
                     </div>
@@ -125,7 +114,7 @@ export function ArvoreCategorias({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="gap-1 text-xs"
+                    className="gap-1 text-sm"
                     onClick={() => onNovaSubcategoria(categoria.id)}
                   >
                     <Plus className="h-3 w-3" /> Nova subcategoria

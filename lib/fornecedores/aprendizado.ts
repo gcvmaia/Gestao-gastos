@@ -65,9 +65,15 @@ export function categorizarTransacoes({
         .run();
     }
 
+    // A combinação usada passa a ser a "principal" (base das sugestões) e é
+    // acrescentada às combinações do fornecedor — sem apagar as outras.
     tx.update(schema.fornecedores)
       .set({ categoriaId, subcategoriaId })
       .where(eq(schema.fornecedores.id, fornecedorId))
+      .run();
+    tx.insert(schema.fornecedorCategorias)
+      .values({ id: randomUUID(), fornecedorId, categoriaId, subcategoriaId })
+      .onConflictDoNothing()
       .run();
   });
 
@@ -75,7 +81,7 @@ export function categorizarTransacoes({
 }
 
 /**
- * Propaga a sugestão pra outras transações pendentes/sugeridas (fora das
+ * Propaga a sugestão pra outras transações pendentes sem fornecedor/categoria (fora das
  * recém-categorizadas) cujo texto bruto combine com o fornecedor recém
  * atualizado — "aprendizado é imediato, inclusive dentro do mesmo import".
  * Nunca toca transações já confirmadas.
@@ -110,9 +116,13 @@ export function propagarSugestoes(
   const candidatas = db
     .select()
     .from(schema.extratoTransacoes)
-    .where(inArray(schema.extratoTransacoes.status, ["pendente", "sugerida"]))
+    .where(inArray(schema.extratoTransacoes.status, ["pendente"]))
     .all()
-    .filter((t) => !excluirIds.includes(t.id));
+    // Só sugere pra linhas sem fornecedor e sem categoria: nunca sobrescreve
+    // uma sugestão anterior (inclusive uma que o usuário já viu) nem dados existentes.
+    .filter(
+      (t) => !excluirIds.includes(t.id) && !t.fornecedorId && !t.categoriaId
+    );
 
   for (const transacao of candidatas) {
     const sugestao = encontrarFornecedorParaTexto(

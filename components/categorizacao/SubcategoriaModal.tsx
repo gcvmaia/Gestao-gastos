@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { IconPicker } from "@/components/shared/IconPicker";
+import { lerErro } from "@/lib/client/erros";
 import { ModalShell } from "@/components/shared/ModalShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,13 +58,13 @@ export function SubcategoriaModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(await lerErro(res));
 
       toast.success("Subcategoria salva.");
       onSalvo();
       onClose();
-    } catch {
-      toast.error("Erro ao salvar subcategoria.");
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : "Erro ao salvar subcategoria.");
     } finally {
       setSalvando(false);
     }
@@ -88,11 +89,11 @@ export function SubcategoriaModal({
       }
     >
       <div className="space-y-1">
-        <Label className="text-xs">Nome</Label>
+        <Label className="text-sm">Nome</Label>
         <Input value={nome} onChange={(e) => setNome(e.target.value)} />
       </div>
       <div className="space-y-1">
-        <Label className="text-xs">Ícone</Label>
+        <Label className="text-sm">Ícone</Label>
         <IconPicker valor={icone} onChange={setIcone} />
       </div>
     </ModalShell>

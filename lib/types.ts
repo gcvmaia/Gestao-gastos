@@ -14,7 +14,19 @@ export type ExtratoTransacao = InferSelectModel<
   typeof schema.extratoTransacoes
 >;
 
+export type Meta = InferSelectModel<typeof schema.metas>;
+
+export type FornecedorCategoria = InferSelectModel<
+  typeof schema.fornecedorCategorias
+>;
+
+/** Fornecedor + todas as combinações categoria/subcategoria dele (a "principal" está também em categoriaId/subcategoriaId). */
+export type FornecedorComCategorias = Fornecedor & {
+  categorias?: FornecedorCategoria[];
+};
+
 export type FornecedorComVariacoes = Fornecedor & {
+  categorias: FornecedorCategoria[];
   variacoes: FornecedorVariacao[];
   transacoesVinculadas: number;
 };

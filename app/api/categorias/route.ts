@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { chaveNome } from "@/lib/nome";
+import { comDesfazer } from "@/lib/db/desfazer";
 
 export async function GET() {
   const categorias = db.select().from(schema.categorias).all();
@@ -14,10 +16,22 @@ const criarSchema = z.object({
   cor: z.string().trim().min(1),
 });
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   const parsed = criarSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
+  }
+
+  const existente = db
+    .select()
+    .from(schema.categorias)
+    .all()
+    .find((c) => chaveNome(c.nome) === chaveNome(parsed.data.nome));
+  if (existente) {
+    return NextResponse.json(
+      { erro: `Já existe a categoria "${existente.nome}".`, existente },
+      { status: 409 }
+    );
   }
 
   const categoria = {
@@ -30,3 +44,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json(categoria, { status: 201 });
 }
+
+export const POST = comDesfazer("Criar categoria", postHandler);

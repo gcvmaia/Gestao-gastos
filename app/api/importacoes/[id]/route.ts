@@ -2,10 +2,11 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { comDesfazer } from "@/lib/db/desfazer";
 
 // FK cascade no schema (extrato_transacoes.importacao_id) já remove as
 // transações vinculadas junto — foreign_keys=ON está habilitado no client.
-export async function DELETE(
+async function deleteHandler(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -25,3 +26,5 @@ export async function DELETE(
 
   return NextResponse.json({ ok: true });
 }
+
+export const DELETE = comDesfazer("Remover importação", deleteHandler);

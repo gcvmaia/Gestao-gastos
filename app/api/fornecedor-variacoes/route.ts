@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { comDesfazer } from "@/lib/db/desfazer";
 
 export async function GET(request: NextRequest) {
   const fornecedorId = request.nextUrl.searchParams.get("fornecedorId");
@@ -19,7 +20,7 @@ const criarSchema = z.object({
   textoBruto: z.string().trim().min(1),
 });
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   const parsed = criarSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
@@ -30,3 +31,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json(variacao, { status: 201 });
 }
+
+export const POST = comDesfazer("Adicionar variação de texto", postHandler);

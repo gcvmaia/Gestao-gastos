@@ -5,65 +5,113 @@ import { FilterPill } from "@/components/shared/FilterPill";
 import { IndicatorHeroBar } from "@/components/shared/IndicatorBar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { AnaliseDetalhada as Analise } from "@/lib/resumo/analise-detalhada";
 import type { ResumoPayload } from "@/lib/resumo/calculos";
-import { BarrasPorMes } from "./BarrasPorMes";
+import type { Insights } from "@/lib/resumo/insights";
+import { AnaliseResumo, type OpcaoMeta } from "./AnaliseResumo";
 import { DonutCategorias } from "./DonutCategorias";
+import { GastoPorPeriodo } from "./GastoPorPeriodo";
+import { rotuloDiaMesAno, SeletorDiaMesAno } from "./SeletorDiaMesAno";
 import { TabelaCategoriaSubcategoria } from "./TabelaCategoriaSubcategoria";
-import { TextoAnalise } from "./TextoAnalise";
 
 const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
 });
 
-type ResumoResposta = ResumoPayload & { textoAnalise: string };
+type ResumoResposta = ResumoPayload & {
+  analise: Analise;
+  insights: Insights;
+  opcoesMetas: OpcaoMeta[];
+  anosDisponiveis: string[];
+};
 
 export function ResumoScreen() {
   const [periodoDe, setPeriodoDe] = useState("");
   const [periodoAte, setPeriodoAte] = useState("");
+  const [ano, setAno] = useState("");
+  const [mes, setMes] = useState("");
+  const [dia, setDia] = useState("");
   const [resumo, setResumo] = useState<ResumoResposta | null>(null);
+  const [recarga, setRecarga] = useState(0);
 
   useEffect(() => {
     const params = new URLSearchParams();
     if (periodoDe) params.set("periodoDe", periodoDe);
     if (periodoAte) params.set("periodoAte", periodoAte);
+    if (ano) params.set("ano", ano);
+    if (mes) params.set("mes", mes);
+    if (dia) params.set("dia", dia);
 
     fetch(`/api/resumo?${params.toString()}`)
       .then((r) => r.json())
       .then(setResumo);
-  }, [periodoDe, periodoAte]);
+  }, [periodoDe, periodoAte, ano, mes, dia, recarga]);
 
-  const periodoLabel =
-    periodoDe || periodoAte ? `${periodoDe || "…"} – ${periodoAte || "…"}` : "Período";
+  const temFiltroData = Boolean(ano || mes || dia);
+  const temIntervalo = Boolean(periodoDe || periodoAte);
+
+  const periodoLabel = temFiltroData
+    ? rotuloDiaMesAno(dia, mes, ano)
+    : temIntervalo
+      ? `${periodoDe || "…"} – ${periodoAte || "…"}`
+      : "Período";
 
   return (
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Resumo</h1>
-        <FilterPill label={periodoLabel} ativo={Boolean(periodoDe || periodoAte)} align="end">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <Label className="text-xs">De</Label>
-              <Input
-                type="date"
-                value={periodoDe}
-                onChange={(e) => setPeriodoDe(e.target.value)}
-              />
+        <FilterPill label={periodoLabel} ativo={temFiltroData || temIntervalo} align="end">
+          <div className="space-y-3">
+            <SeletorDiaMesAno
+              dia={dia}
+              mes={mes}
+              ano={ano}
+              anos={resumo?.anosDisponiveis ?? []}
+              onDia={setDia}
+              onMes={setMes}
+              onAno={setAno}
+            />
+            <p className="text-sm text-muted-foreground">Ou escolha um intervalo:</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label className="text-sm">De</Label>
+                <Input
+                  type="date"
+                  value={periodoDe}
+                  onChange={(e) => setPeriodoDe(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-sm">Até</Label>
+                <Input
+                  type="date"
+                  value={periodoAte}
+                  onChange={(e) => setPeriodoAte(e.target.value)}
+                />
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Até</Label>
-              <Input
-                type="date"
-                value={periodoAte}
-                onChange={(e) => setPeriodoAte(e.target.value)}
-              />
-            </div>
+            {temFiltroData || temIntervalo ? (
+              <button
+                type="button"
+                className="text-sm text-muted-foreground underline-offset-2 hover:underline"
+                onClick={() => {
+                  setDia("");
+                  setMes("");
+                  setAno("");
+                  setPeriodoDe("");
+                  setPeriodoAte("");
+                }}
+              >
+                Limpar filtros
+              </button>
+            ) : null}
           </div>
         </FilterPill>
       </div>
 
       {resumo && resumo.transparencia.naoConfirmadas > 0 ? (
-        <p className="mt-2 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900">
+        <p className="mt-2 rounded-md bg-amber-100 px-3 py-2 text-base text-amber-900">
           {resumo.transparencia.naoConfirmadas} transações ainda não confirmadas não entram
           nesse resumo.
         </p>
@@ -98,8 +146,9 @@ export function ResumoScreen() {
           </div>
 
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <DonutCategorias donut={resumo.donut} />
-            <BarrasPorMes barras={resumo.barrasPorMes} />
+            <DonutCategorias donutGeral={resumo.donut} anos={resumo.anosDisponiveis} />
+            {/* key: ao mudar o filtro geral, o gráfico recomeça a partir dele. */}
+            <GastoPorPeriodo key={`${ano}-${mes}`} anoGlobal={ano} mesGlobal={mes} />
           </div>
 
           <div className="mt-4">
@@ -107,11 +156,16 @@ export function ResumoScreen() {
           </div>
 
           <div className="mt-4">
-            <TextoAnalise texto={resumo.textoAnalise} />
+            <AnaliseResumo
+              analise={resumo.analise}
+              insights={resumo.insights}
+              opcoesMetas={resumo.opcoesMetas}
+              onMetasAlteradas={() => setRecarga((n) => n + 1)}
+            />
           </div>
         </>
       ) : (
-        <p className="mt-8 text-sm text-muted-foreground">Carregando...</p>
+        <p className="mt-8 text-base text-muted-foreground">Carregando...</p>
       )}
     </div>
   );

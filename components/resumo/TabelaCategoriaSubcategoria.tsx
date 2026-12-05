@@ -24,7 +24,7 @@ export function TabelaCategoriaSubcategoria({
 
   if (arvore.length === 0) {
     return (
-      <Surface className="py-10 text-center text-sm text-muted-foreground">
+      <Surface className="py-10 text-center text-base text-muted-foreground">
         Sem gastos confirmados no período.
       </Surface>
     );
@@ -32,9 +32,9 @@ export function TabelaCategoriaSubcategoria({
 
   return (
     <Surface className="overflow-hidden p-0">
-      <table className="w-full text-sm">
+      <table className="w-full text-base">
         <thead>
-          <tr className="border-b border-border-strong text-left text-xs text-muted-foreground">
+          <tr className="border-b border-border-strong text-left text-sm text-muted-foreground">
             <th className="px-3 py-2 font-medium">Categoria/Subcategoria</th>
             <th className="px-3 py-2 font-medium">% do total gasto</th>
             <th className="px-3 py-2 font-medium">Dia de pico</th>

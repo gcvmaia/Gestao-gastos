@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { BotaoLixeira } from "@/components/shared/BotaoLixeira";
 import type { ExtratoImportacao } from "@/lib/types";
 
 const formatadorData = new Intl.DateTimeFormat("pt-BR", {
@@ -23,13 +23,13 @@ export function HistoricoImportacoes({
 
   return (
     <div className="mt-8">
-      <h2 className="mb-2 text-sm font-semibold text-muted-foreground">
+      <h2 className="mb-2 text-base font-semibold text-muted-foreground">
         Histórico de Importações
       </h2>
       <div className="overflow-x-auto rounded-xl border border-border-strong bg-surface-2">
-        <table className="w-full text-sm">
+        <table className="w-full text-base">
           <thead>
-            <tr className="border-b border-border-strong text-left text-xs text-muted-foreground">
+            <tr className="border-b border-border-strong text-left text-sm text-muted-foreground">
               <th className="px-3 py-2 font-medium">Arquivo</th>
               <th className="px-3 py-2 font-medium">Data</th>
               <th className="px-3 py-2 font-medium">Transações</th>
@@ -45,9 +45,7 @@ export function HistoricoImportacoes({
                 </td>
                 <td className="px-3 py-2">{imp.quantidadeTransacoes}</td>
                 <td className="px-3 py-2 text-right">
-                  <Button variant="ghost" size="sm" onClick={() => onRemover(imp)}>
-                    Remover
-                  </Button>
+                  <BotaoLixeira onClick={() => onRemover(imp)} rotulo="Remover importação" />
                 </td>
               </tr>
             ))}

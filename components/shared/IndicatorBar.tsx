@@ -5,7 +5,7 @@ export function IndicatorLine({
   itens: { chave: string; label: string; valor: number | string; onClick?: () => void }[];
 }) {
   return (
-    <p className="text-sm text-muted-foreground">
+    <p className="text-base text-muted-foreground">
       {itens.map((item, i) => (
         <span key={item.chave}>
           {i > 0 && " · "}
@@ -47,7 +47,7 @@ export function IndicatorHeroBar({
             key={item.chave}
             className="flex flex-1 flex-col justify-center px-4 py-3"
           >
-            <span className="text-xs text-muted-foreground">{item.label}</span>
+            <span className="text-sm text-muted-foreground">{item.label}</span>
             <span className="text-lg font-semibold">{item.valor}</span>
           </div>
         ))}
@@ -56,7 +56,7 @@ export function IndicatorHeroBar({
         className="flex flex-col justify-center px-4 py-3 text-white"
         style={{ backgroundColor: "#0F3D30" }}
       >
-        <span className="text-xs text-white/70">{destaque.label}</span>
+        <span className="text-sm text-white/70">{destaque.label}</span>
         <span className="text-lg font-semibold">{destaque.valor}</span>
       </div>
     </div>

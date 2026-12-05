@@ -50,3 +50,10 @@ next-env.d.ts
 # local, não fazem parte da documentação pública do projeto
 /CLAUDE.md
 /AGENTS.md
+
+# arquivos locais de distribuição / lixo
+*.zip
+/_to_delete/
+/ziRoxtGh
+/data/**
+!/data/.gitkeep

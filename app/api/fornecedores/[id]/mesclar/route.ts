@@ -1,14 +1,16 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { comDesfazer } from "@/lib/db/desfazer";
 
 const mesclarSchema = z.object({
   secundarioId: z.string().trim().min(1),
 });
 
-export async function POST(
+async function postHandler(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -35,6 +37,32 @@ export async function POST(
   }
 
   db.transaction((tx) => {
+    const paresSecundario = tx
+      .select()
+      .from(schema.fornecedorCategorias)
+      .where(eq(schema.fornecedorCategorias.fornecedorId, secundarioId))
+      .all();
+    for (const par of paresSecundario) {
+      tx.insert(schema.fornecedorCategorias)
+        .values({
+          id: randomUUID(),
+          fornecedorId: principalId,
+          categoriaId: par.categoriaId,
+          subcategoriaId: par.subcategoriaId,
+        })
+        .onConflictDoNothing()
+        .run();
+    }
+    if (!principal.categoriaId && secundario.categoriaId) {
+      tx.update(schema.fornecedores)
+        .set({
+          categoriaId: secundario.categoriaId,
+          subcategoriaId: secundario.subcategoriaId,
+        })
+        .where(eq(schema.fornecedores.id, principalId))
+        .run();
+    }
+
     tx.update(schema.fornecedorVariacoes)
       .set({ fornecedorId: principalId })
       .where(eq(schema.fornecedorVariacoes.fornecedorId, secundarioId))
@@ -52,3 +80,5 @@ export async function POST(
 
   return NextResponse.json({ ok: true });
 }
+
+export const POST = comDesfazer("Mesclar fornecedores", postHandler);

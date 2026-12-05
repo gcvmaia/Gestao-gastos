@@ -208,16 +208,16 @@ export function ImportModal({
       }
     >
       {fase === "carregando" ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">Processando arquivo...</p>
+        <p className="py-8 text-center text-base text-muted-foreground">Processando arquivo...</p>
       ) : null}
 
       {fase === "erro" ? (
-        <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{erro}</p>
+        <p className="rounded-md bg-destructive/10 p-3 text-base text-destructive">{erro}</p>
       ) : null}
 
       {fase === "mapeamento" && preview?.mapeamentoNecessario ? (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-muted-foreground">
             Não conseguimos identificar as colunas automaticamente. Indique qual coluna
             corresponde a cada campo.
           </p>
@@ -236,7 +236,7 @@ export function ImportModal({
             />
           </div>
 
-          <div className="flex gap-4 text-sm">
+          <div className="flex gap-4 text-base">
             <label className="flex items-center gap-1.5">
               <input
                 type="radio"
@@ -284,7 +284,7 @@ export function ImportModal({
       {fase === "preview" && preview ? (
         <div className="space-y-4">
           {preview.arquivoJaImportado ? (
-            <p className="rounded-md bg-amber-100 p-3 text-sm text-amber-900">
+            <p className="rounded-md bg-amber-100 p-3 text-base text-amber-900">
               Este arquivo já foi importado em{" "}
               {new Date(preview.arquivoJaImportado.data).toLocaleString("pt-BR")}. Você
               pode prosseguir mesmo assim.
@@ -293,14 +293,14 @@ export function ImportModal({
 
           {preview.moedasDetectadas.length > 0 ? (
             <div className="space-y-2 rounded-md border border-border-strong p-3">
-              <p className="text-sm font-medium">Cotações de câmbio</p>
+              <p className="text-base font-medium">Cotações de câmbio</p>
               {preview.moedasDetectadas.map((m) => (
-                <div key={m.moeda} className="flex items-center gap-2 text-sm">
+                <div key={m.moeda} className="flex items-center gap-2 text-base">
                   <Label className="w-32 shrink-0">1 {m.moeda} =</Label>
                   <Input
                     type="number"
                     step="0.0001"
-                    className="h-8 w-32"
+                    className="h-9 w-32"
                     value={cotacoesEditadas[m.moeda] ?? ""}
                     onChange={(e) =>
                       setCotacoesEditadas((c) => ({ ...c, [m.moeda]: e.target.value }))
@@ -314,9 +314,9 @@ export function ImportModal({
           ) : null}
 
           <div className="max-h-80 overflow-y-auto rounded-md border border-border-strong">
-            <table className="w-full text-sm">
+            <table className="w-full text-base">
               <thead className="sticky top-0 bg-surface-2">
-                <tr className="border-b border-border-strong text-left text-xs text-muted-foreground">
+                <tr className="border-b border-border-strong text-left text-sm text-muted-foreground">
                   <th className="px-3 py-2 font-medium">Data</th>
                   <th className="px-3 py-2 font-medium">Descrição</th>
                   <th className="px-3 py-2 font-medium text-right">Valor</th>
@@ -332,7 +332,7 @@ export function ImportModal({
                       <td className="max-w-[220px] truncate px-3 py-1.5">
                         {t.descricaoBruta}
                         {t.possivelDuplicado ? (
-                          <span className="ml-1.5 rounded bg-amber-100 px-1 text-[10px] text-amber-900">
+                          <span className="ml-1.5 rounded bg-amber-100 px-1 text-xs text-amber-900">
                             possível duplicado
                           </span>
                         ) : null}
@@ -340,7 +340,7 @@ export function ImportModal({
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">
                         {vf !== null ? formatadorMoeda.format(vf) : "—"}
                       </td>
-                      <td className="px-3 py-1.5 text-xs text-muted-foreground capitalize">
+                      <td className="px-3 py-1.5 text-sm text-muted-foreground capitalize">
                         {t.status}
                       </td>
                     </tr>
@@ -368,9 +368,9 @@ function CampoSelect({
 }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-sm">{label}</Label>
       <select
-        className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
+        className="h-9 w-full rounded-lg border border-input bg-transparent px-2 text-base"
         value={valor ?? ""}
         onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
       >

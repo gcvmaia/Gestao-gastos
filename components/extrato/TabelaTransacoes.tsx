@@ -1,7 +1,7 @@
 "use client";
 
 import { CategoriaBadge } from "@/components/shared/CategoriaBadge";
-import { Button } from "@/components/ui/button";
+import { BotaoLixeira } from "@/components/shared/BotaoLixeira";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
@@ -36,7 +36,9 @@ export function TabelaTransacoes({
   onToggleSelecao,
   onToggleSelecaoTodas,
   onToggleFlag,
+  onRecusarSugestao,
   onEditar,
+  onRemover,
   temImportacao,
 }: {
   transacoes: TransacaoExpandida[];
@@ -44,19 +46,21 @@ export function TabelaTransacoes({
   onToggleSelecao: (id: string) => void;
   onToggleSelecaoTodas: () => void;
   onToggleFlag: (id: string, statusAtual: TransacaoExpandida["status"]) => void;
+  onRecusarSugestao: (id: string) => void;
   onEditar: (transacao: TransacaoExpandida) => void;
+  onRemover: (transacao: TransacaoExpandida) => void;
   temImportacao: boolean;
 }) {
   if (transacoes.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-border-strong bg-surface-2 py-16 text-center">
-        <p className="text-sm font-medium">
+        <p className="text-base font-medium">
           {temImportacao
             ? "Nenhuma transação encontrada"
             : "Nenhum extrato importado ainda"}
         </p>
         {!temImportacao ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-muted-foreground">
             Use o botão &quot;Importar&quot; na barra de filtros pra trazer seu
             primeiro extrato.
           </p>
@@ -83,6 +87,7 @@ export function TabelaTransacoes({
             </TableHead>
             <TableHead>Data</TableHead>
             <TableHead>Fornecedor</TableHead>
+            <TableHead>Descrição do extrato</TableHead>
             <TableHead className="text-right">Valor</TableHead>
             <TableHead>Categoria</TableHead>
             <TableHead />
@@ -91,8 +96,12 @@ export function TabelaTransacoes({
         </TableHeader>
         <TableBody>
           {transacoes.map((t) => (
-            <TableRow key={t.id}>
-              <TableCell>
+            <TableRow
+              key={t.id}
+              onClick={() => onEditar(t)}
+              className="cursor-pointer"
+            >
+              <TableCell onClick={(e) => e.stopPropagation()}>
                 <Checkbox
                   checked={selecionadas.has(t.id)}
                   onCheckedChange={() => onToggleSelecao(t.id)}
@@ -102,8 +111,16 @@ export function TabelaTransacoes({
               <TableCell className="whitespace-nowrap">
                 {formatadorData.format(new Date(`${t.data}T00:00:00`))}
               </TableCell>
-              <TableCell className="max-w-[220px] truncate">
-                {t.fornecedor?.nome ?? t.descricaoBruta}
+              <TableCell className="max-w-[220px] truncate font-medium">
+                {t.fornecedor?.nome ?? (
+                  <span className="font-normal text-muted-foreground">Sem fornecedor</span>
+                )}
+              </TableCell>
+              <TableCell
+                className="max-w-[320px] truncate text-muted-foreground"
+                title={t.descricaoBruta}
+              >
+                {t.descricaoBruta}
               </TableCell>
               <TableCell
                 className={cn(
@@ -115,7 +132,7 @@ export function TabelaTransacoes({
                   <Tooltip>
                     <TooltipTrigger className="inline-flex items-center gap-1">
                       {formatadorMoeda.format(t.valor)}
-                      <span className="text-[10px] font-normal text-muted-foreground">
+                      <span className="text-xs font-normal text-muted-foreground">
                         {t.moedaOriginal}
                       </span>
                     </TooltipTrigger>
@@ -133,17 +150,16 @@ export function TabelaTransacoes({
               <TableCell>
                 <CategoriaBadge categoria={t.categoria} subcategoria={t.subcategoria} />
               </TableCell>
-              <TableCell>
+              <TableCell onClick={(e) => e.stopPropagation()}>
                 <StatusFlag
                   status={t.status}
                   possivelDuplicado={t.possivelDuplicado}
                   onToggle={() => onToggleFlag(t.id, t.status)}
+                  onRecusar={() => onRecusarSugestao(t.id)}
                 />
               </TableCell>
-              <TableCell>
-                <Button variant="ghost" size="sm" onClick={() => onEditar(t)}>
-                  Editar
-                </Button>
+              <TableCell onClick={(e) => e.stopPropagation()}>
+                <BotaoLixeira onClick={() => onRemover(t)} rotulo="Remover transação" />
               </TableCell>
             </TableRow>
           ))}

@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { IndicatorLine } from "@/components/shared/IndicatorBar";
 import type { StatusTransacao } from "@/lib/db/schema";
-import type { ExtratoImportacao, Fornecedor, TransacaoExpandida } from "@/lib/types";
+import type {
+  ExtratoImportacao,
+  FornecedorComCategorias,
+  TransacaoExpandida,
+} from "@/lib/types";
 import { CategorizacaoEmMassaBar } from "./CategorizacaoEmMassaBar";
 import { EditarTransacaoModal } from "./EditarTransacaoModal";
 import {
@@ -14,15 +18,18 @@ import {
 import { HistoricoImportacoes } from "./HistoricoImportacoes";
 import { ImportModal } from "./ImportModal";
 import { RemoverImportacaoModal } from "./RemoverImportacaoModal";
+import { RemoverTransacaoModal } from "./RemoverTransacaoModal";
 import { TabelaTransacoes } from "./TabelaTransacoes";
 
 export function ExtratoScreen() {
   const [filtros, setFiltros] = useState<FiltrosExtratoState>(FILTROS_VAZIOS);
   const [transacoesTodas, setTransacoesTodas] = useState<TransacaoExpandida[]>([]);
   const [importacoes, setImportacoes] = useState<ExtratoImportacao[]>([]);
-  const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
+  const [fornecedores, setFornecedores] = useState<FornecedorComCategorias[]>([]);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [modalEdicao, setModalEdicao] = useState<TransacaoExpandida | null>(null);
+  const [transacaoParaRemover, setTransacaoParaRemover] =
+    useState<TransacaoExpandida | null>(null);
   const [arquivoImportando, setArquivoImportando] = useState<File | null>(null);
   const [importacaoParaRemover, setImportacaoParaRemover] =
     useState<ExtratoImportacao | null>(null);
@@ -123,6 +130,15 @@ export function ExtratoScreen() {
     carregarTransacoes();
   }
 
+  async function recusarSugestao(id: string) {
+    await fetch(`/api/transacoes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recusarSugestao: true }),
+    });
+    carregarTransacoes();
+  }
+
   const idsSelecionadosNaTela = [...selecionadas].filter((id) =>
     transacoesFiltradas.some((t) => t.id === id)
   );
@@ -177,7 +193,9 @@ export function ExtratoScreen() {
           onToggleSelecao={toggleSelecao}
           onToggleSelecaoTodas={toggleSelecaoTodas}
           onToggleFlag={toggleFlag}
+          onRecusarSugestao={recusarSugestao}
           onEditar={setModalEdicao}
+          onRemover={setTransacaoParaRemover}
           temImportacao={importacoes.length > 0}
         />
       </div>
@@ -187,6 +205,9 @@ export function ExtratoScreen() {
           <CategorizacaoEmMassaBar
             quantidadeSelecionada={idsSelecionadosNaTela.length}
             ids={idsSelecionadosNaTela}
+            descricoes={transacoesFiltradas
+              .filter((t) => idsSelecionadosNaTela.includes(t.id))
+              .map((t) => t.descricaoBruta)}
             fornecedores={fornecedores}
             onAplicado={() => {
               setSelecionadas(new Set());
@@ -209,7 +230,26 @@ export function ExtratoScreen() {
         transacao={modalEdicao}
         fornecedores={fornecedores}
         onClose={() => setModalEdicao(null)}
-        onSalvo={recarregarTudo}
+        onSalvo={() => {
+          // Salvou a edição: desmarca os quadradinhos (as sugestões seguem normalmente).
+          setSelecionadas(new Set());
+          recarregarTudo();
+        }}
+      />
+
+      <RemoverTransacaoModal
+        transacao={transacaoParaRemover}
+        onClose={() => setTransacaoParaRemover(null)}
+        onRemovida={() => {
+          if (transacaoParaRemover) {
+            setSelecionadas((s) => {
+              const novo = new Set(s);
+              novo.delete(transacaoParaRemover.id);
+              return novo;
+            });
+          }
+          recarregarTudo();
+        }}
       />
 
       <RemoverImportacaoModal

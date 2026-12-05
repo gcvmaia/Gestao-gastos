@@ -10,9 +10,10 @@ import {
 } from "@/lib/fornecedores/matching";
 import { hashArrayBuffer } from "@/lib/hash";
 import { detectarMapeamento, type MapeamentoColunas } from "@/lib/parsers/colunas";
-import { converterLinhas } from "@/lib/parsers/converter";
+import { converterLinhas, type LinhaConvertida } from "@/lib/parsers/converter";
 import { parseCsv } from "@/lib/parsers/csv";
 import { parseExcel } from "@/lib/parsers/excel";
+import { parsePdfXp } from "@/lib/parsers/pdf-xp";
 import type { PreviewImportacao, TransacaoProposta } from "@/lib/types";
 
 const mapeamentoManualSchema = z.object({
@@ -48,15 +49,29 @@ export async function POST(request: Request) {
   const nomeArquivo = arquivo.name;
   const extensao = nomeArquivo.split(".").pop()?.toLowerCase();
 
-  let planilha: { cabecalhos: string[]; linhas: string[][] };
+  let planilha: { cabecalhos: string[]; linhas: string[][] } = {
+    cabecalhos: [],
+    linhas: [],
+  };
+  let linhasDoPdf: LinhaConvertida[] | null = null;
   try {
-    if (extensao === "csv") {
+    if (extensao === "pdf") {
+      linhasDoPdf = await parsePdfXp(buffer);
+      if (linhasDoPdf.length === 0) {
+        return NextResponse.json(
+          {
+            erro: "Não encontrei transações nesse PDF. Ele precisa ser um extrato da XP com as colunas Data, Descrição, Valor e Saldo.",
+          },
+          { status: 400 }
+        );
+      }
+    } else if (extensao === "csv") {
       planilha = parseCsv(new TextDecoder("utf-8").decode(buffer));
     } else if (extensao === "xlsx" || extensao === "xls") {
       planilha = await parseExcel(buffer);
     } else {
       return NextResponse.json(
-        { erro: "Formato de arquivo não reconhecido. Use CSV ou XLS/XLSX." },
+        { erro: "Formato de arquivo não reconhecido. Use CSV, XLS/XLSX ou PDF da XP." },
         { status: 400 }
       );
     }
@@ -67,15 +82,17 @@ export async function POST(request: Request) {
     );
   }
 
-  if (planilha.cabecalhos.length === 0) {
+  if (!linhasDoPdf && planilha.cabecalhos.length === 0) {
     return NextResponse.json(
       { erro: "Arquivo vazio ou sem cabeçalho." },
       { status: 400 }
     );
   }
 
-  const mapeamento = mapeamentoManual ?? detectarMapeamento(planilha.cabecalhos);
-  if (!mapeamento) {
+  const mapeamento = linhasDoPdf
+    ? null
+    : mapeamentoManual ?? detectarMapeamento(planilha.cabecalhos);
+  if (!linhasDoPdf && !mapeamento) {
     const resposta: PreviewImportacao = {
       nomeArquivo,
       identificadorArquivo,
@@ -91,7 +108,8 @@ export async function POST(request: Request) {
     return NextResponse.json(resposta);
   }
 
-  const linhasConvertidas = converterLinhas(planilha.linhas, mapeamento);
+  const linhasConvertidas =
+    linhasDoPdf ?? converterLinhas(planilha.linhas, mapeamento!);
 
   const moedasUnicas = [
     ...new Set(

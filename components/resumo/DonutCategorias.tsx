@@ -1,17 +1,20 @@
 "use client";
 
 import { ChevronLeft } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { DynamicIcon } from "@/components/shared/DynamicIcon";
+import { FilterPill } from "@/components/shared/FilterPill";
 import { Surface } from "@/components/shared/Surface";
 import type { ResumoPayload } from "@/lib/resumo/calculos";
+import { rotuloDiaMesAno, SeletorDiaMesAno } from "./SeletorDiaMesAno";
 
 const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
 });
 
+type Donut = ResumoPayload["donut"];
 type ItemDonut = { id: string; nome: string; valor: number; cor: string; icone?: string };
 
 function misturarComBranco(hex: string, quantidade: number): string {
@@ -25,15 +28,106 @@ function misturarComBranco(hex: string, quantidade: number): string {
 
 /** Nível 1: categorias (cor própria). Ao clicar numa fatia, entra no nível 2:
  * subcategorias daquela categoria (tons derivados da cor da categoria, ícone
- * na legenda). Drill-down é navegação local, não afeta filtro/tabela/texto. */
-export function DonutCategorias({ donut }: { donut: ResumoPayload["donut"] }) {
+ * na legenda). Drill-down é navegação local.
+ *
+ * Filtro próprio (Dia/Mês/Ano): vazio = acompanha o filtro geral do Resumo;
+ * preenchido = busca os dados daquele período só pra este gráfico. */
+export function DonutCategorias({
+  donutGeral,
+  anos,
+}: {
+  donutGeral: Donut;
+  anos: string[];
+}) {
+  const [dia, setDia] = useState("");
+  const [mes, setMes] = useState("");
+  const [ano, setAno] = useState("");
+  const [donutProprio, setDonutProprio] = useState<Donut | null>(null);
   const [categoriaAtivaId, setCategoriaAtivaId] = useState<string | null>(null);
+
+  const temFiltroProprio = Boolean(dia || mes || ano);
+
+  useEffect(() => {
+    if (!temFiltroProprio) return;
+    const q = new URLSearchParams();
+    if (ano) q.set("ano", ano);
+    if (mes) q.set("mes", mes);
+    if (dia) q.set("dia", dia);
+    let cancelado = false;
+    fetch(`/api/resumo?${q.toString()}`)
+      .then((r) => r.json())
+      .then((r: { donut: Donut }) => {
+        if (!cancelado) setDonutProprio(r.donut);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [dia, mes, ano, temFiltroProprio]);
+
+  const donut = temFiltroProprio ? (donutProprio ?? []) : donutGeral;
   const categoriaAtiva = donut.find((c) => c.categoriaId === categoriaAtivaId) ?? null;
+
+  const filtro = (
+    <FilterPill
+      label={temFiltroProprio ? rotuloDiaMesAno(dia, mes, ano) : "Período do gráfico"}
+      ativo={temFiltroProprio}
+      align="end"
+    >
+      <div className="space-y-3">
+        <SeletorDiaMesAno
+          dia={dia}
+          mes={mes}
+          ano={ano}
+          anos={anos}
+          onDia={setDia}
+          onMes={setMes}
+          onAno={setAno}
+        />
+        <p className="text-sm text-muted-foreground">
+          Sem escolher nada, o gráfico segue o filtro geral da tela.
+        </p>
+        {temFiltroProprio ? (
+          <button
+            type="button"
+            className="text-sm text-muted-foreground underline-offset-2 hover:underline"
+            onClick={() => {
+              setDia("");
+              setMes("");
+              setAno("");
+              setCategoriaAtivaId(null);
+            }}
+          >
+            Voltar ao filtro geral
+          </button>
+        ) : null}
+      </div>
+    </FilterPill>
+  );
+
+  const cabecalho = (
+    <div className="mb-2 flex items-center justify-between gap-2 text-base font-medium">
+      {categoriaAtiva ? (
+        <button
+          type="button"
+          onClick={() => setCategoriaAtivaId(null)}
+          className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
+        >
+          <ChevronLeft className="h-4 w-4" /> {categoriaAtiva.nome}
+        </button>
+      ) : (
+        <span>Gastos por Categoria</span>
+      )}
+      {filtro}
+    </div>
+  );
 
   if (donut.length === 0) {
     return (
-      <Surface className="flex h-72 items-center justify-center text-center text-sm text-muted-foreground">
-        Sem gastos confirmados no período.
+      <Surface>
+        {cabecalho}
+        <div className="flex h-56 items-center justify-center text-center text-base text-muted-foreground">
+          Sem gastos confirmados no período.
+        </div>
       </Surface>
     );
   }
@@ -53,19 +147,7 @@ export function DonutCategorias({ donut }: { donut: ResumoPayload["donut"] }) {
 
   return (
     <Surface>
-      <div className="mb-2 flex items-center gap-2 text-sm font-medium">
-        {categoriaAtiva ? (
-          <button
-            type="button"
-            onClick={() => setCategoriaAtivaId(null)}
-            className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
-          >
-            <ChevronLeft className="h-4 w-4" /> {categoriaAtiva.nome}
-          </button>
-        ) : (
-          <span>Gastos por Categoria</span>
-        )}
-      </div>
+      {cabecalho}
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -93,7 +175,7 @@ export function DonutCategorias({ donut }: { donut: ResumoPayload["donut"] }) {
           </PieChart>
         </ResponsiveContainer>
       </div>
-      <ul className="mt-2 space-y-1 text-sm">
+      <ul className="mt-2 space-y-1 text-base">
         {dados.map((d) => (
           <li key={d.id} className="flex items-center gap-2">
             {d.icone ? (

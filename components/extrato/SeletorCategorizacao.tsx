@@ -10,7 +10,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Fornecedor } from "@/lib/types";
+import { chaveNome } from "@/lib/nome";
+import type { FornecedorComCategorias } from "@/lib/types";
 
 export type ValorCategorizacao = {
   fornecedorNome: string;
@@ -38,11 +39,14 @@ export function SeletorCategorizacao({
   onChange,
   fornecedores,
   idPrefixo,
+  nomeSugerido = null,
 }: {
   valor: ValorCategorizacao;
   onChange: (valor: ValorCategorizacao) => void;
-  fornecedores: Fornecedor[];
+  fornecedores: FornecedorComCategorias[];
   idPrefixo: string;
+  /** Nome de fornecedor sugerido a partir da descrição do extrato (aparece quando o campo está vazio). */
+  nomeSugerido?: string | null;
 }) {
   const { categorias, subcategorias } = useCategorias();
   const subcategoriasDaCategoria = subcategorias.filter(
@@ -51,7 +55,7 @@ export function SeletorCategorizacao({
 
   function alterarNomeFornecedor(nome: string) {
     const existente = fornecedores.find(
-      (f) => f.nome.toLowerCase() === nome.trim().toLowerCase()
+      (f) => chaveNome(f.nome) === chaveNome(nome)
     );
     onChange({
       fornecedorNome: nome,
@@ -63,10 +67,16 @@ export function SeletorCategorizacao({
 
   const datalistId = `${idPrefixo}-fornecedores`;
 
+  const fornecedorSelecionado = valor.fornecedorIdExistente
+    ? fornecedores.find((f) => f.id === valor.fornecedorIdExistente)
+    : undefined;
+  const combinacoes = fornecedorSelecionado?.categorias ?? [];
+
   return (
+    <div className="space-y-2">
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="space-y-1">
-        <Label className="text-xs">Fornecedor</Label>
+        <Label className="text-sm">Fornecedor</Label>
         <Input
           value={valor.fornecedorNome}
           onChange={(e) => alterarNomeFornecedor(e.target.value)}
@@ -78,10 +88,19 @@ export function SeletorCategorizacao({
             <option key={f.id} value={f.nome} />
           ))}
         </datalist>
+        {nomeSugerido && valor.fornecedorNome.trim() === "" ? (
+          <button
+            type="button"
+            onClick={() => alterarNomeFornecedor(nomeSugerido)}
+            className="text-sm text-muted-foreground underline-offset-2 hover:underline"
+          >
+            Sugestão: <span className="font-medium">{nomeSugerido}</span>
+          </button>
+        ) : null}
       </div>
 
       <div className="space-y-1">
-        <Label className="text-xs">Categoria</Label>
+        <Label className="text-sm">Categoria</Label>
         <Select
           items={Object.fromEntries(categorias.map((c) => [c.id, c.nome]))}
           value={valor.categoriaId || null}
@@ -107,7 +126,7 @@ export function SeletorCategorizacao({
       </div>
 
       <div className="space-y-1">
-        <Label className="text-xs">Subcategoria</Label>
+        <Label className="text-sm">Subcategoria</Label>
         <Select
           items={Object.fromEntries(subcategoriasDaCategoria.map((s) => [s.id, s.nome]))}
           value={valor.subcategoriaId || null}
@@ -128,6 +147,41 @@ export function SeletorCategorizacao({
           </SelectContent>
         </Select>
       </div>
+    </div>
+    {combinacoes.length > 1 ? (
+      <div className="flex flex-wrap items-center gap-1.5 text-base">
+        <span className="text-muted-foreground">Categorias deste fornecedor:</span>
+        {combinacoes.map((c) => {
+          const cat = categorias.find((x) => x.id === c.categoriaId);
+          const sub = subcategorias.find((x) => x.id === c.subcategoriaId);
+          if (!cat || !sub) return null;
+          const ativa =
+            valor.categoriaId === c.categoriaId &&
+            valor.subcategoriaId === c.subcategoriaId;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...valor,
+                  categoriaId: c.categoriaId,
+                  subcategoriaId: c.subcategoriaId,
+                })
+              }
+              className={
+                "rounded-full border px-2.5 py-0.5 " +
+                (ativa
+                  ? "border-foreground bg-muted font-medium"
+                  : "border-border-strong hover:bg-muted")
+              }
+            >
+              {cat.nome} · {sub.nome}
+            </button>
+          );
+        })}
+      </div>
+    ) : null}
     </div>
   );
 }

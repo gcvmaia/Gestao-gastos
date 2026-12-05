@@ -3,13 +3,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { chaveNome } from "@/lib/nome";
+import { comDesfazer } from "@/lib/db/desfazer";
 
 const editarSchema = z.object({
   nome: z.string().trim().min(1).optional(),
   icone: z.string().trim().min(1).optional(),
 });
 
-export async function PATCH(
+async function patchHandler(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -34,6 +36,22 @@ export async function PATCH(
     return NextResponse.json({ erro: parsed.error.message }, { status: 400 });
   }
 
+  const novoNome = parsed.data.nome;
+  if (novoNome) {
+    const duplicada = db
+      .select()
+      .from(schema.subcategorias)
+      .where(eq(schema.subcategorias.categoriaId, subcategoria.categoriaId))
+      .all()
+      .find((s) => s.id !== id && chaveNome(s.nome) === chaveNome(novoNome));
+    if (duplicada) {
+      return NextResponse.json(
+        { erro: `Já existe a subcategoria "${duplicada.nome}" nessa categoria.` },
+        { status: 409 }
+      );
+    }
+  }
+
   db.update(schema.subcategorias)
     .set(parsed.data)
     .where(eq(schema.subcategorias.id, id))
@@ -47,7 +65,7 @@ export async function PATCH(
   return NextResponse.json(atualizada);
 }
 
-export async function DELETE(
+async function deleteHandler(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -94,3 +112,7 @@ export async function DELETE(
 
   return NextResponse.json({ transacoesAfetadas });
 }
+
+export const PATCH = comDesfazer("Editar subcategoria", patchHandler);
+
+export const DELETE = comDesfazer("Excluir subcategoria", deleteHandler);

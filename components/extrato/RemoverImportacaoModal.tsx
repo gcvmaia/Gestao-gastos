@@ -76,7 +76,7 @@ export function RemoverImportacaoModal({
         </>
       }
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         {contagem
           ? `Isso vai excluir ${contagem.total} transações, ${contagem.confirmadas} delas já categorizadas. Essa ação não pode ser desfeita.`
           : "Carregando..."}

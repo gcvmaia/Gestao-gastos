@@ -76,7 +76,7 @@ export function ExcluirCategoriaModal({
         </>
       }
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         {contagem === null
           ? "Carregando..."
           : contagem === 0

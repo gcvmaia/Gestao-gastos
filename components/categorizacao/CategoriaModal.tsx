@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ColorPicker } from "@/components/shared/ColorPicker";
+import { lerErro } from "@/lib/client/erros";
 import { ModalShell } from "@/components/shared/ModalShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,13 +51,13 @@ export function CategoriaModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome: nome.trim(), cor }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(await lerErro(res));
 
       toast.success("Categoria salva.");
       onSalvo();
       onClose();
-    } catch {
-      toast.error("Erro ao salvar categoria.");
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : "Erro ao salvar categoria.");
     } finally {
       setSalvando(false);
     }
@@ -81,11 +82,11 @@ export function CategoriaModal({
       }
     >
       <div className="space-y-1">
-        <Label className="text-xs">Nome</Label>
+        <Label className="text-sm">Nome</Label>
         <Input value={nome} onChange={(e) => setNome(e.target.value)} />
       </div>
       <div className="space-y-1">
-        <Label className="text-xs">Cor</Label>
+        <Label className="text-sm">Cor</Label>
         <ColorPicker valor={cor} onChange={setCor} />
       </div>
     </ModalShell>

@@ -77,11 +77,11 @@ export function MesclarFornecedoresModal({
       }
     >
       <div className="space-y-1">
-        <p className="text-xs text-muted-foreground">Fornecedor principal</p>
-        <p className="text-sm font-medium">{principal?.nome}</p>
+        <p className="text-sm text-muted-foreground">Fornecedor principal</p>
+        <p className="text-base font-medium">{principal?.nome}</p>
       </div>
       <div className="space-y-1">
-        <p className="text-xs text-muted-foreground">Fornecedor a mesclar</p>
+        <p className="text-sm text-muted-foreground">Fornecedor a mesclar</p>
         <Select
           items={Object.fromEntries(opcoes.map((f) => [f.id, f.nome]))}
           value={secundarioId || null}
@@ -99,7 +99,7 @@ export function MesclarFornecedoresModal({
           </SelectContent>
         </Select>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Não pode ser desfeito — variações e transações do fornecedor secundário migram pro
         principal, e ele deixa de existir no catálogo.
       </p>
