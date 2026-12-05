@@ -5,9 +5,13 @@ extratos bancários (CSV/XLS/XLSX): importa o extrato, categoriza as
 transações, com reconhecimento automático de fornecedor, e mostra um
 resumo visual de para onde o dinheiro está indo.
 
-Roda de forma local, direto na máquina, sem servidor e sem
-autenticação: os dados são guardados com SQLite, um banco de dados leve
-que salva tudo em um único arquivo no seu computador.
+Funciona de dois jeitos, com o mesmo código:
+
+- **Local**: roda direto na máquina, sem login. Os dados ficam num arquivo
+  SQLite (`data/gestao-gastos.db`).
+- **Na nuvem**: publicado na Vercel, com login pelo Google. Cada pessoa tem
+  um banco Turso (SQLite na nuvem) só dela, criado no primeiro login, e pode
+  instalar o app na tela inicial do celular.
 
 ---
 
@@ -121,3 +125,28 @@ próprio extrato bancário.
 Os dados usados na demonstração (`npm run seed:demo`) são inteiramente
 fictícios, gerados só pra fins de teste e guardados no banco SQLite
 local — não são dados financeiros reais.
+
+
+---
+
+## Versão na nuvem
+
+O modo é escolhido pelas variáveis de ambiente (veja `.env.example`). Sem
+nenhuma, o app roda no modo local de sempre.
+
+- **Login**: Better Auth com Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`). `EMAILS_PERMITIDOS` limita quem
+  pode entrar.
+- **Bancos**: um banco Turso para o login (`AUTH_DATABASE_URL`,
+  `AUTH_DATABASE_TOKEN`) e um banco por usuário, criado pela API do Turso
+  (`TURSO_ORG`, `TURSO_PLATFORM_TOKEN`, `TURSO_GROUP`, `TURSO_GROUP_TOKEN`).
+  As migrações rodam sozinhas no primeiro acesso de cada banco.
+- **Celular**: o app é uma PWA. Abra o endereço no Safari e use
+  "Compartilhar → Adicionar à Tela de Início". No celular, a tela inicial é
+  "Novo gasto".
+- **Lançamento manual e conciliação**: gastos lançados à mão são casados
+  com as linhas do extrato na importação (mesmo valor, até 3 dias de
+  diferença); o que não bate fica destacado para revisar.
+
+Nenhum dado financeiro fica no repositório: `data/` e `.env*` estão no
+`.gitignore`, e as chaves ficam só nas configurações da Vercel.
