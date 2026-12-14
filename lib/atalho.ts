@@ -112,18 +112,48 @@ export const NOVA_SUBCATEGORIA = "+ Nova subcategoria";
 // Textos fáceis de digitar nas condições "Se" do app Atalhos.
 export const MARCA_DE_SEMPRE = "De sempre: ";
 
-/** Opções da tela "Qual categoria?": a de sempre do fornecedor em cima. */
-export async function opcoesCategoria(fornecedor: string | null) {
+export const OUTRA_CATEGORIA = "+ Outra categoria";
+
+/**
+ * Opções da tela "Categoria". Se o fornecedor já tem combinações ligadas a ele
+ * (a principal primeiro), devolve só elas, no formato "Categoria · Subcategoria",
+ * mais "+ Outra categoria". Sem histórico (ou com `todas`), devolve a lista
+ * completa de categorias mais "+ Nova categoria".
+ */
+export async function opcoesCategoria(fornecedor: string | null, todas = false) {
   const dados = await dadosParaAtalho();
-  const chave = fornecedor
-    ? Object.keys(dados.categoriaDoFornecedor).find((n) => chaveNome(n) === chaveNome(fornecedor))
-    : undefined;
-  const deSempre = chave ? dados.categoriaDoFornecedor[chave] : null;
-  return [
-    ...(deSempre ? [`${MARCA_DE_SEMPRE}${deSempre}`] : []),
-    ...dados.categorias,
-    NOVA_CATEGORIA,
-  ];
+  const completa = [...dados.categorias, NOVA_CATEGORIA];
+  if (todas || !fornecedor) return completa;
+
+  const todosFornecedores = await db.select().from(schema.fornecedores).all();
+  const alvo = todosFornecedores.find((f) => chaveNome(f.nome) === chaveNome(fornecedor));
+  if (!alvo) return completa;
+
+  const categorias = await db.select().from(schema.categorias).all();
+  const subcategorias = await db.select().from(schema.subcategorias).all();
+  const ligadas = await db
+    .select()
+    .from(schema.fornecedorCategorias)
+    .where(eq(schema.fornecedorCategorias.fornecedorId, alvo.id))
+    .all();
+
+  const pares: Array<{ categoriaId: string; subcategoriaId: string | null }> = [];
+  if (alvo.categoriaId) pares.push({ categoriaId: alvo.categoriaId, subcategoriaId: alvo.subcategoriaId });
+  for (const l of ligadas) pares.push({ categoriaId: l.categoriaId, subcategoriaId: l.subcategoriaId });
+
+  const vistos = new Set<string>();
+  const opcoes: string[] = [];
+  for (const par of pares) {
+    const cat = categorias.find((c) => c.id === par.categoriaId);
+    if (!cat) continue;
+    const sub = par.subcategoriaId ? subcategorias.find((s) => s.id === par.subcategoriaId) : null;
+    const texto = sub ? `${cat.nome} · ${sub.nome}` : cat.nome;
+    if (vistos.has(texto)) continue;
+    vistos.add(texto);
+    opcoes.push(texto);
+  }
+  if (opcoes.length === 0) return completa;
+  return [...opcoes, OUTRA_CATEGORIA];
 }
 
 /** Opções da tela "Subcategoria" para uma categoria. */
