@@ -38,7 +38,11 @@ export async function criarLancamentoManual(dados: Lancamento) {
     }
 
     let categoriaId = dados.categoriaId ?? fornecedor?.categoriaId ?? null;
-    let subcategoriaId = dados.subcategoriaId ?? fornecedor?.subcategoriaId ?? null;
+    // A subcategoria de sempre só vale se a categoria escolhida for a mesma.
+    let subcategoriaId =
+      dados.subcategoriaId ??
+      (categoriaId === fornecedor?.categoriaId ? fornecedor?.subcategoriaId : null) ??
+      null;
     if (categoriaId && subcategoriaId) {
       const sub = await tx
         .select()
@@ -61,6 +65,12 @@ export async function criarLancamentoManual(dados: Lancamento) {
         subcategoriaId,
       };
       await tx.insert(schema.fornecedores).values(fornecedor).run();
+    } else if (!fornecedor.subcategoriaId && categoriaId && subcategoriaId) {
+      // Fornecedor que ainda não tinha classificação passa a ter esta.
+      await tx.update(schema.fornecedores)
+        .set({ categoriaId, subcategoriaId })
+        .where(eq(schema.fornecedores.id, fornecedor.id))
+        .run();
     }
     if (categoriaId && subcategoriaId) {
       await tx.insert(schema.fornecedorCategorias)

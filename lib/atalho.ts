@@ -192,6 +192,17 @@ export async function lancarPorNome(entrada: {
     [categoriaNome, subNome] = categoriaNome.split(" · ").map((p) => p.trim());
   }
 
+  // O atalho às vezes perde a categoria e manda só a subcategoria: se o nome
+  // existir em uma única categoria, usa essa.
+  if (!categoriaNome && subNome) {
+    const subs = await db.select().from(schema.subcategorias).all();
+    const iguais = subs.filter((s) => chaveNome(s.nome) === chaveNome(subNome));
+    if (iguais.length === 1) {
+      const todas = await db.select().from(schema.categorias).all();
+      categoriaNome = todas.find((c) => c.id === iguais[0].categoriaId)?.nome ?? "";
+    }
+  }
+
   let categoriaId: string | undefined;
   let subcategoriaId: string | undefined;
   if (categoriaNome) {
@@ -226,10 +237,20 @@ export async function lancarPorNome(entrada: {
   const hoje = new Date().toISOString().slice(0, 10);
   const data = entrada.data && /^\d{4}-\d{2}-\d{2}$/.test(entrada.data) ? entrada.data : hoje;
 
-  return criarLancamentoManual({
+  const criada = await criarLancamentoManual({
     data,
     valor: entrada.valor,
     fornecedorNome: entrada.fornecedor.trim(),
-    ...(categoriaId && subcategoriaId ? { categoriaId, subcategoriaId } : {}),
+    ...(categoriaId ? { categoriaId } : {}),
+    ...(subcategoriaId ? { subcategoriaId } : {}),
   });
+
+  // Nomes do que ficou gravado, para a notificação do atalho mostrar.
+  const categorias = await db.select().from(schema.categorias).all();
+  const subcategorias = await db.select().from(schema.subcategorias).all();
+  return {
+    ...criada,
+    categoriaNome: categorias.find((c) => c.id === criada.categoriaId)?.nome ?? null,
+    subcategoriaNome: subcategorias.find((s) => s.id === criada.subcategoriaId)?.nome ?? null,
+  };
 }

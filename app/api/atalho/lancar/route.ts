@@ -30,10 +30,14 @@ async function _POST(request: Request) {
     data: typeof corpo.data === "string" ? corpo.data : null,
   });
 
+  const classificacao = criada.categoriaNome
+    ? [criada.categoriaNome, criada.subcategoriaNome ?? "sem subcategoria"].join(" · ")
+    : "SEM CATEGORIA";
+
   return NextResponse.json(
     {
       ok: true,
-      mensagem: `${formatador.format(valor)} em ${criada.fornecedorNome} lançado.`,
+      mensagem: `${formatador.format(valor)} em ${criada.fornecedorNome} lançado (${classificacao}).`,
       id: criada.id,
     },
     { status: 201 }
