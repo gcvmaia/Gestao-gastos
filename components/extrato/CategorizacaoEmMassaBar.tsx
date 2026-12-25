@@ -72,7 +72,7 @@ export function CategorizacaoEmMassaBar({
   }
 
   return (
-    <div className="sticky bottom-4 z-10 rounded-xl border border-border-strong bg-surface-2 p-4 shadow-lg">
+    <div className="sticky bottom-24 z-10 md:bottom-4 rounded-xl border border-border-strong bg-surface-2 p-4 shadow-lg">
       <div className="mb-2 text-base font-medium">
         {quantidadeSelecionada} selecionada(s)
       </div>
