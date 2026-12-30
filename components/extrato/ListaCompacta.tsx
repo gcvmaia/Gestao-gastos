@@ -94,19 +94,19 @@ export function ListaCompacta({
                   }
                 >
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className="truncate font-medium">
+                    <span className="truncate text-sm font-medium">
                       {t.fornecedor?.nome ?? (t.descricaoBruta || "Sem fornecedor")}
                     </span>
                     <span
                       className={cn(
-                        "shrink-0 font-medium whitespace-nowrap tabular-nums",
+                        "shrink-0 text-sm font-medium whitespace-nowrap tabular-nums",
                         t.valor < 0 ? "text-red-600" : "text-emerald-600"
                       )}
                     >
                       {formatadorMoeda.format(t.valor)}
                     </span>
                   </span>
-                  <span className="block truncate text-sm text-muted-foreground">
+                  <span className="block truncate text-xs text-muted-foreground">
                     {dataCurta(t.data)} ·{" "}
                     {t.categoria
                       ? `${t.categoria.nome}${t.subcategoria ? `: ${t.subcategoria.nome}` : ""}`

@@ -49,7 +49,7 @@ export function CategorizacaoScreen() {
   return (
     <div>
       <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold">Categorização</h1>
+        <h1 className="text-xl font-semibold">Categorização</h1>
         <Button
           size="icon"
           aria-label="Novo fornecedor"

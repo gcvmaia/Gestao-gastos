@@ -21,7 +21,7 @@ export default async function Login({
         >
           R$
         </div>
-        <h1 className="text-2xl font-bold">Gestão de Gastos</h1>
+        <h1 className="text-xl font-semibold">Gestão de Gastos</h1>
         <p className="mt-2 text-base text-muted-foreground">
           Entre com a sua conta Google. Cada pessoa vê só os próprios gastos.
         </p>

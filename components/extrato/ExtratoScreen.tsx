@@ -182,7 +182,7 @@ export function ExtratoScreen() {
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Início</h1>
+        <h1 className="text-xl font-semibold">Início</h1>
         <input
           ref={inputArquivoRef}
           type="file"

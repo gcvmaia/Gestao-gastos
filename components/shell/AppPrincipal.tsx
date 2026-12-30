@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, LogOut } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LancarScreen } from "@/components/lancar/LancarScreen";
 import { CategorizacaoScreen } from "@/components/categorizacao/CategorizacaoScreen";
@@ -11,6 +11,7 @@ import { CategoriasProvider } from "@/components/shared/CategoriasProvider";
 import { BotaoAtalho } from "@/components/shell/BotaoAtalho";
 import { BotaoTrazerDados } from "@/components/shell/BotaoTrazerDados";
 import { BotaoVoltar } from "@/components/shell/BotaoVoltar";
+import { SairScreen } from "@/components/shell/SairScreen";
 import { DesfazerProvider, useDesfazer } from "@/components/shell/DesfazerProvider";
 import { Sidebar, type Tela } from "@/components/shell/Sidebar";
 import { Button } from "@/components/ui/button";
@@ -51,8 +52,8 @@ function Conteudo({ comLogin }: { comLogin: boolean }) {
 
   return (
     <>
-      <Sidebar ativo={activeTab} onSelect={setActiveTab} onSair={sair} />
-      <main className="min-h-screen px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-28 md:ml-24 md:px-6 md:pt-6 md:pb-6">
+      <Sidebar ativo={activeTab} onSelect={setActiveTab} comSair={comLogin} />
+      <main className="min-h-screen px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-32 md:ml-24 md:px-6 md:pt-6 md:pb-6">
         <div className="mb-2 flex items-center gap-1">
           {comLogin ? (
             <>
@@ -80,15 +81,11 @@ function Conteudo({ comLogin }: { comLogin: boolean }) {
           <ExtratoScreen key={versaoTela} />
         ) : activeTab === "categorizacao" ? (
           <CategorizacaoScreen key={versaoTela} />
+        ) : activeTab === "sair" && sair ? (
+          <SairScreen onSair={sair} />
         ) : (
           <ResumoScreen key={versaoTela} />
         )}
-        {sair && activeTab === "categorizacao" ? (
-          <Button variant="ghost" className="mx-auto mt-8 flex md:hidden" onClick={sair}>
-            <LogOut />
-            Sair da conta
-          </Button>
-        ) : null}
       </main>
     </>
   );

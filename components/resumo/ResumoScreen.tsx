@@ -63,7 +63,7 @@ export function ResumoScreen() {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Resumo</h1>
+        <h1 className="text-xl font-semibold">Resumo</h1>
         <div className="flex flex-wrap items-center justify-end gap-2">
         <SeletorCartao />
         <FilterPill label={periodoLabel} ativo={temFiltroData || temIntervalo} align="end">

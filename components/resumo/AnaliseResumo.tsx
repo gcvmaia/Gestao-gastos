@@ -66,7 +66,7 @@ function Cartao({
   return (
     <Surface className="space-y-1 p-3">
       <p className="text-sm text-muted-foreground">{titulo}</p>
-      <p className="text-xl font-semibold">{valor}</p>
+      <p className="text-base font-semibold">{valor}</p>
       {sub ? <p className="text-sm text-muted-foreground">{sub}</p> : null}
     </Surface>
   );

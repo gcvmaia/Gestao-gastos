@@ -187,7 +187,7 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
           <Check className="h-7 w-7" />
         </span>
         <div>
-          <h1 className="text-2xl font-bold">Gasto lançado</h1>
+          <h1 className="text-xl font-semibold">Gasto lançado</h1>
           <p className="mt-1 text-base text-muted-foreground">
             {formatadorMoeda.format(lancado.valor)} em {lancado.nome}
             {lancado.detalhe}.
@@ -206,7 +206,7 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
   return (
     <div className="mx-auto flex max-w-md flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Novo gasto</h1>
+        <h1 className="text-xl font-semibold">Novo gasto</h1>
         <label className="relative">
           <span className="sr-only">Data do gasto</span>
           <span className="pointer-events-none inline-flex h-9 items-center rounded-full border border-border-strong bg-surface-2 px-3 text-sm font-medium">
@@ -224,7 +224,7 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
 
       <div
         className={cn(
-          "rounded-xl border border-border-strong bg-surface-2 py-4 text-center text-4xl font-bold tabular-nums",
+          "rounded-xl border border-border-strong bg-surface-2 py-3 text-center text-2xl font-semibold tabular-nums",
           centavos === 0 && "text-muted-foreground"
         )}
         aria-live="polite"
@@ -401,7 +401,7 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
             type="button"
             aria-label={t === "apagar" ? "Apagar" : t}
             onClick={() => apertar(t)}
-            className="flex h-12 items-center justify-center rounded-xl border border-border-strong bg-surface-2 text-xl font-semibold tabular-nums active:bg-muted"
+            className="flex h-12 items-center justify-center rounded-xl border border-border-strong bg-surface-2 text-lg font-medium tabular-nums active:bg-muted"
           >
             {t === "apagar" ? <Delete className="h-5 w-5" /> : t}
           </button>

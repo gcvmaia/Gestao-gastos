@@ -31,13 +31,13 @@ export function CardDoMes({ cartaoId, recarga }: { cartaoId: string; recarga: un
     <div className="rounded-2xl bg-primary text-primary-foreground">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-3 p-4 text-left"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
         aria-expanded={aberto}
         onClick={() => setAberto(!aberto)}
       >
         <span>
-          <span className="block text-sm text-white/70">Gasto em {nomeMes || "…"}</span>
-          <span className="block text-3xl font-bold tabular-nums">
+          <span className="block text-xs text-white/70">Gasto em {nomeMes || "…"}</span>
+          <span className="block text-xl font-semibold tabular-nums">
             {dados ? moeda(dados.gasto) : "…"}
           </span>
         </span>

@@ -137,3 +137,17 @@
     @apply font-sans;
   }
 }
+/* Texto um pouco menor no app todo (15px no lugar de 16px). */
+@theme {
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.4rem;
+}
+
+/* Campos ficam em 16px no celular: abaixo disso o iPhone dá zoom ao tocar. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
