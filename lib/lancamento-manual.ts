@@ -18,12 +18,14 @@ export const lancamentoSchema = z
     categoriaId: z.string().trim().min(1).optional(),
     subcategoriaId: z.string().trim().min(1).optional(),
     cartaoId: z.string().trim().min(1).optional(),
+    /** Dinheiro que entrou: `fornecedorNome` é de onde veio. */
+    receita: z.boolean().optional(),
     /** Compra parcelada: `valor` é o total. */
     parcelas: z.number().int().min(2).max(120).optional(),
     /** Gasto fixo mensal: `valor` é o de cada mês; `meses` null = para sempre. */
     fixo: z.object({ meses: z.number().int().min(1).max(600).nullable() }).optional(),
   })
-  .refine((b) => b.fornecedorId || b.fornecedorNome, {
+  .refine((b) => (b.receita ? Boolean(b.fornecedorNome) : b.fornecedorId || b.fornecedorNome), {
     message: "Informe o fornecedor.",
   });
 
@@ -35,6 +37,25 @@ export type Lancamento = z.infer<typeof lancamentoSchema>;
  * Com categoria + subcategoria o lançamento já nasce confirmado.
  */
 export async function criarLancamentoManual(dados: Lancamento) {
+  // Receita não cria fornecedor nem categoria, pra não aparecer na lista de gastos.
+  if (dados.receita) {
+    const receita = {
+      id: randomUUID(),
+      importacaoId: null,
+      data: dados.data,
+      descricaoBruta: dados.fornecedorNome!.trim(),
+      valor: Math.round(dados.valor * 100) / 100,
+      fornecedorId: null,
+      categoriaId: null,
+      subcategoriaId: null,
+      status: "confirmada" as const,
+      origem: "manual" as const,
+      lancadoEm: new Date().toISOString(),
+      cartaoId: null,
+    };
+    await db.insert(schema.extratoTransacoes).values(receita).run();
+    return { ...receita, fornecedorNome: receita.descricaoBruta };
+  }
   const cartaoId = await resolverCartao(dados.cartaoId);
   const criada = await db.transaction(async (tx) => {
     const todos = await tx.select().from(schema.fornecedores).all();

@@ -67,6 +67,7 @@ export function ListaCompacta({
       <ul>
         {transacoes.map((t) => {
           const expandida = aberta === t.id;
+          const receitaManual = t.origem === "manual" && t.valor > 0 && !t.fornecedor;
           const semExtrato = t.origem === "manual" && t.importacaoId === null;
           return (
             <li
@@ -110,7 +111,9 @@ export function ListaCompacta({
                     {dataCurta(t.data)} ·{" "}
                     {t.categoria
                       ? `${t.categoria.nome}${t.subcategoria ? `: ${t.subcategoria.nome}` : ""}`
-                      : "Sem categoria"}
+                      : receitaManual
+                        ? "Receita"
+                        : "Sem categoria"}
                     {t.status !== "confirmada" ? (
                       <span className="font-medium text-amber-700"> · {t.status}</span>
                     ) : null}
@@ -122,27 +125,31 @@ export function ListaCompacta({
               {expandida && !selecionando ? (
                 <div className="space-y-2 px-3 pb-3">
                   <p className="text-sm break-words text-muted-foreground">
-                    {semExtrato ? "Lançado por você" : t.descricaoBruta}
+                    {receitaManual ? "Receita lançada por você" : semExtrato ? "Lançado por você" : t.descricaoBruta}
                     {t.moedaOriginal ? ` · ${t.moedaOriginal} ${t.valorOriginal?.toFixed(2)}` : ""}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusFlag
+                    {t.status === "sugerida" ? <StatusFlag
                       status={t.status}
                       possivelDuplicado={t.possivelDuplicado}
                       onToggle={() => onToggleFlag(t.id, t.status)}
                       onRecusar={() => onRecusarSugestao(t.id)}
-                    />
+                    /> : null}
                     <div className="ml-auto flex gap-1.5">
-                      {t.revisao === "novo" || t.revisao === "sem_extrato" ? (
-                        <Button variant="outline" size="sm" onClick={() => onAprovar(t)}>
+                      {t.status !== "confirmada" ||
+                      t.revisao === "novo" ||
+                      t.revisao === "sem_extrato" ? (
+                        <Button size="sm" onClick={() => onAprovar(t)}>
                           <Check />
-                          Aprovar
+                          Confirmar
                         </Button>
                       ) : null}
-                      <Button variant="outline" size="sm" onClick={() => onEditar(t)}>
-                        <Pencil />
-                        Editar
-                      </Button>
+                      {receitaManual ? null : (
+                        <Button variant="outline" size="sm" onClick={() => onEditar(t)}>
+                          <Pencil />
+                          Editar
+                        </Button>
+                      )}
                       <Button variant="outline" size="sm" onClick={() => onRemover(t)}>
                         <Trash2 />
                         Apagar

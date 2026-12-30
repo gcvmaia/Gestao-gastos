@@ -43,6 +43,10 @@ const chip = (ativo: boolean) =>
 export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
   const { categorias, subcategorias } = useCategorias();
   const [fornecedores, setFornecedores] = useState<FornecedorLista[]>([]);
+  const [tipo, setTipo] = useState<"gasto" | "receita">("gasto");
+  /** De onde veio o dinheiro (só na receita). */
+  const [origem, setOrigem] = useState("");
+  const ehReceita = tipo === "receita";
   const [centavos, setCentavos] = useState(0);
   const [data, setData] = useState(hojeISO());
   const [busca, setBusca] = useState("");
@@ -102,10 +106,10 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
       : modo !== "fixo" || nMeses === null || (Number.isInteger(nMeses) && nMeses >= 1);
   const podeLancar =
     centavos > 0 &&
-    Boolean(nomeFinal) &&
-    modoValido &&
-    (cartoes.length < 2 || Boolean(cartaoId)) &&
-    !salvando;
+    !salvando &&
+    (ehReceita
+      ? Boolean(origem.trim())
+      : Boolean(nomeFinal) && modoValido && (cartoes.length < 2 || Boolean(cartaoId)));
 
   function escolherFornecedor(f: FornecedorLista) {
     setFornecedorId(f.id);
@@ -132,6 +136,7 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
 
   function recomecar() {
     setCentavos(0);
+    setOrigem("");
     setData(hojeISO());
     setBusca("");
     setFornecedorId(null);
@@ -152,7 +157,12 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
       const res = await fetch("/api/transacoes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(ehReceita ? {
+          data,
+          valor: centavos / 100,
+          fornecedorNome: origem.trim(),
+          receita: true,
+        } : {
           data,
           valor: centavos / 100,
           ...(fornecedorId ? { fornecedorId } : { fornecedorNome: nomeFinal }),
@@ -165,9 +175,10 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
       if (!res.ok) throw new Error();
       setLancado({
         valor: centavos / 100,
-        nome: nomeFinal,
-        detalhe:
-          modo === "parcelado"
+        nome: ehReceita ? origem.trim() : nomeFinal,
+        detalhe: ehReceita
+          ? ""
+          : modo === "parcelado"
             ? `, em ${nParcelas}x. Cada parcela entra no mês dela`
             : modo === "fixo"
               ? `, todo mês${nMeses ? ` por ${nMeses} meses` : ""}`
@@ -187,9 +198,9 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
           <Check className="h-7 w-7" />
         </span>
         <div>
-          <h1 className="text-xl font-semibold">Gasto lançado</h1>
+          <h1 className="text-xl font-semibold">{ehReceita ? "Receita lançada" : "Gasto lançado"}</h1>
           <p className="mt-1 text-base text-muted-foreground">
-            {formatadorMoeda.format(lancado.valor)} em {lancado.nome}
+            {formatadorMoeda.format(lancado.valor)} {ehReceita ? "de" : "em"} {lancado.nome}
             {lancado.detalhe}.
           </p>
         </div>
@@ -206,9 +217,9 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
   return (
     <div className="mx-auto flex max-w-md flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Novo gasto</h1>
+        <h1 className="text-xl font-semibold">{ehReceita ? "Nova receita" : "Novo gasto"}</h1>
         <label className="relative">
-          <span className="sr-only">Data do gasto</span>
+          <span className="sr-only">Data</span>
           <span className="pointer-events-none inline-flex h-9 items-center rounded-full border border-border-strong bg-surface-2 px-3 text-sm font-medium">
             {rotuloData(data)}
           </span>
@@ -222,6 +233,23 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
         </label>
       </div>
 
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1" role="group" aria-label="Tipo">
+        {(["gasto", "receita"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={tipo === t}
+            onClick={() => setTipo(t)}
+            className={cn(
+              "h-9 rounded-full text-sm font-medium",
+              tipo === t ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+            )}
+          >
+            {t === "gasto" ? "Gasto" : "Receita"}
+          </button>
+        ))}
+      </div>
+
       <div
         className={cn(
           "rounded-xl border border-border-strong bg-surface-2 py-3 text-center text-2xl font-semibold tabular-nums",
@@ -232,6 +260,25 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
         {(centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
       </div>
 
+      {ehReceita ? (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">De onde veio?</h2>
+          <div className="flex flex-wrap gap-2">
+            {["Salário", "Reembolso", "Transferência", "Venda"].map((o) => (
+              <button key={o} type="button" className={chip(origem === o)} onClick={() => setOrigem(o)}>
+                {o}
+              </button>
+            ))}
+          </div>
+          <Input
+            placeholder="Ou escreva aqui"
+            value={origem}
+            onChange={(e) => setOrigem(e.target.value)}
+            className="h-10 text-base"
+          />
+        </section>
+      ) : (
+        <>
       {cartoes.length > 1 ? (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Cartão">
           {cartoes.map((c) => (
@@ -394,6 +441,9 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
         </section>
       ) : null}
 
+        </>
+      )}
+
       <div className="grid grid-cols-3 gap-2">
         {TECLAS.map((t) => (
           <button
@@ -409,7 +459,7 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
       </div>
 
       <Button className="h-12 text-base" disabled={!podeLancar} onClick={lancar}>
-        {salvando ? "Lançando..." : "Lançar gasto"}
+        {salvando ? "Lançando..." : ehReceita ? "Lançar receita" : "Lançar gasto"}
       </Button>
     </div>
   );
