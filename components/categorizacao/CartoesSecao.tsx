@@ -51,7 +51,7 @@ export function CartoesSecao({ onAlterado }: { onAlterado: () => void }) {
   }
 
   return (
-    <section className="mt-8">
+    <section id="cartoes" className="mt-8">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-base font-semibold text-muted-foreground">Cartões</h2>
         <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => setNovo(true)}>

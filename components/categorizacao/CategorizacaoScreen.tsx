@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useCategorias } from "@/components/shared/CategoriasProvider";
 import { useCartoes } from "@/components/shared/CartoesProvider";
 import { Button } from "@/components/ui/button";
+import { CartaoDoTopo } from "./CartaoDoTopo";
 import { CartoesSecao } from "./CartoesSecao";
 import { SincronizarModal } from "./SincronizarModal";
 import type { FornecedorComVariacoes } from "@/lib/types";
@@ -57,6 +58,10 @@ export function CategorizacaoScreen() {
         >
           <Plus className="size-5" />
         </Button>
+      </div>
+
+      <div className="mt-3">
+        <CartaoDoTopo />
       </div>
 
       <TabelaFornecedores

@@ -29,6 +29,7 @@ export type FornecedorComVariacoes = Fornecedor & {
   categorias: FornecedorCategoria[];
   variacoes: FornecedorVariacao[];
   transacoesVinculadas: number;
+  cartaoIds?: string[];
 };
 
 export type SubcategoriaComCategoria = Subcategoria & {

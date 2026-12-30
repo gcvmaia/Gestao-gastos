@@ -53,7 +53,7 @@ function Conteudo({ comLogin }: { comLogin: boolean }) {
   return (
     <>
       <Sidebar ativo={activeTab} onSelect={setActiveTab} comSair={comLogin} />
-      <main className="min-h-screen px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-32 md:ml-24 md:px-6 md:pt-6 md:pb-6">
+      <main className="min-h-screen min-w-0 overflow-x-clip px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-32 md:ml-24 md:px-6 md:pt-6 md:pb-6">
         <div className="mb-2 flex items-center gap-1">
           {comLogin ? (
             <>

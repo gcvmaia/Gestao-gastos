@@ -2,7 +2,7 @@
 
 import { ChevronRight, RefreshCw } from "lucide-react";
 import { useCategorias } from "@/components/shared/CategoriasProvider";
-import { SeletorCartao } from "@/components/shared/SeletorCartao";
+import { useCartoes } from "@/components/shared/CartoesProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { FornecedorComVariacoes } from "@/lib/types";
@@ -22,6 +22,17 @@ export function TabelaFornecedores({
   onSincronizar?: () => void;
 }) {
   const { categorias, subcategorias } = useCategorias();
+
+  const { cartoes, cartaoId } = useCartoes();
+
+  /** Com 2+ cartões e "Todos" escolhido, a linha diz em quais o fornecedor está. */
+  function nomesDosCartoes(f: FornecedorComVariacoes) {
+    if (cartoes.length < 2 || cartaoId) return "";
+    return cartoes
+      .filter((c) => f.cartaoIds?.includes(c.id))
+      .map((c) => c.nome)
+      .join(", ");
+  }
 
   /** "Alimentação: Mercado, Restaurante · Casa: Limpeza" */
   function descrever(f: FornecedorComVariacoes) {
@@ -48,15 +59,12 @@ export function TabelaFornecedores({
         onChange={(e) => onBuscaChange(e.target.value)}
         className="h-10 w-full bg-surface-2 text-base"
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <SeletorCartao />
-        {onSincronizar ? (
-          <Button variant="ghost" size="sm" onClick={onSincronizar}>
-            <RefreshCw />
-            Sincronizar fornecedores
-          </Button>
-        ) : null}
-      </div>
+      {onSincronizar ? (
+        <Button variant="ghost" size="sm" onClick={onSincronizar}>
+          <RefreshCw />
+          Sincronizar fornecedores
+        </Button>
+      ) : null}
 
       {fornecedores.length === 0 ? (
         <div className="rounded-xl border border-border-strong bg-surface-2 py-8 text-center text-base text-muted-foreground">
@@ -74,6 +82,9 @@ export function TabelaFornecedores({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{f.nome}</span>
                   <span className="block truncate text-sm text-muted-foreground">{descrever(f)}</span>
+                  {nomesDosCartoes(f) ? (
+                    <span className="block truncate text-xs text-primary">{nomesDosCartoes(f)}</span>
+                  ) : null}
                 </span>
                 <span
                   className="text-sm text-muted-foreground tabular-nums"
