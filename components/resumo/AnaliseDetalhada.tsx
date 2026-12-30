@@ -1,11 +1,11 @@
 "use client";
 
+import { formatadorMoeda } from "@/lib/client/moeda";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Surface } from "@/components/shared/Surface";
 import type { AnaliseDetalhada as Analise } from "@/lib/resumo/analise-detalhada";
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const pct = (n: number) => `${n.toFixed(n >= 10 ? 0 : 1).replace(".", ",")}%`;
 
 function Seta({ aberto }: { aberto: boolean }) {
@@ -86,7 +86,7 @@ export function AnaliseDetalhada({
                 <Seta aberto={abertaC} />
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.cor }} />
                 <span className="flex-1 font-medium">{c.nome}</span>
-                <span className="text-muted-foreground">{brl.format(c.total)}</span>
+                <span className="text-muted-foreground">{formatadorMoeda.format(c.total)}</span>
                 <span className="w-14 text-right text-muted-foreground">{pct(c.percentual)}</span>
               </button>
 
@@ -107,7 +107,7 @@ export function AnaliseDetalhada({
                           >
                             <Seta aberto={abertaS} />
                             <span className="flex-1">{s.nome}</span>
-                            <span className="text-muted-foreground">{brl.format(s.total)}</span>
+                            <span className="text-muted-foreground">{formatadorMoeda.format(s.total)}</span>
                             <span className="w-14 text-right text-muted-foreground">
                               {pct(s.percentualDaCategoria)}
                             </span>
@@ -123,7 +123,7 @@ export function AnaliseDetalhada({
                                   <li key={f.nome} className="flex items-baseline gap-2">
                                     <span className="flex-1">{f.nome}</span>
                                     <span className="text-muted-foreground">
-                                      {brl.format(f.total)} ({pct(f.percentualDaSubcategoria)}) ·{" "}
+                                      {formatadorMoeda.format(f.total)} ({pct(f.percentualDaSubcategoria)}) ·{" "}
                                       {f.quantidade} {f.quantidade === 1 ? "transação" : "transações"}
                                     </span>
                                   </li>

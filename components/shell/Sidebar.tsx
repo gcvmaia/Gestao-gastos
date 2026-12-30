@@ -1,27 +1,22 @@
 "use client";
 
-import { LogOut, PieChart, Plus, Receipt, Tags, type LucideIcon } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { House, LogOut, PieChart, Plus, Tags, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type Tela = "lancar" | "extrato" | "categorizacao" | "resumo";
+export type Tela = "inicio" | "resumo" | "lancar" | "categorizacao";
 
-const ITENS: { id: Tela; label: string; icon: LucideIcon; soCelular?: boolean }[] = [
-  { id: "lancar", label: "Lançar gasto", icon: Plus, soCelular: true },
-  { id: "extrato", label: "Extrato", icon: Receipt },
-  { id: "categorizacao", label: "Categorização", icon: Tags },
+const ITENS: { id: Tela; label: string; icon: LucideIcon }[] = [
+  { id: "inicio", label: "Início", icon: House },
   { id: "resumo", label: "Resumo", icon: PieChart },
+  { id: "lancar", label: "Lançar", icon: Plus },
+  { id: "categorizacao", label: "Categorias", icon: Tags },
 ];
 
 const VERDE = "#0F3D30";
 
 /**
- * Computador: "M" no canto superior esquerdo e, logo abaixo, a barra lateral
- * arredondada indo até perto do rodapé. Celular: barra flutuante embaixo.
+ * Celular: barra presa no rodapé, com nomes. Computador: "M" no canto e a barra
+ * lateral logo abaixo.
  */
 export function Sidebar({
   ativo,
@@ -42,45 +37,37 @@ export function Sidebar({
         M
       </div>
       <nav
-        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-row items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/10 md:top-[4.5rem] md:bottom-6 md:left-3 md:w-14 md:translate-x-0 md:flex-col md:px-0 md:py-3"
+        className="fixed inset-x-0 bottom-0 z-40 flex items-stretch justify-around px-2 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] md:inset-x-auto md:top-[4.5rem] md:bottom-6 md:left-3 md:w-20 md:flex-col md:justify-start md:gap-2 md:rounded-2xl md:px-2 md:py-3"
         style={{ backgroundColor: VERDE }}
       >
         {ITENS.map((item) => {
           const isAtivo = item.id === ativo;
           const Icon = item.icon;
           return (
-            <Tooltip key={item.id}>
-              <TooltipTrigger
-                onClick={() => onSelect(item.id)}
-                aria-label={item.label}
-                className={cn(
-                  "flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
-                  isAtivo ? "bg-white/[0.14]" : "hover:bg-white/[0.08]",
-                  item.soCelular && "md:hidden"
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "h-5 w-5",
-                    isAtivo ? "text-white" : "text-white/50"
-                  )}
-                />
-              </TooltipTrigger>
-              <TooltipContent side="right">{item.label}</TooltipContent>
-            </Tooltip>
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelect(item.id)}
+              aria-current={isAtivo ? "page" : undefined}
+              className={cn(
+                "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs transition-colors md:flex-none md:py-2",
+                isAtivo ? "bg-white/[0.14] text-white" : "text-white/60 hover:bg-white/[0.08]"
+              )}
+            >
+              <Icon className="h-6 w-6" />
+              {item.label}
+            </button>
           );
         })}
         {onSair ? (
-          <Tooltip>
-            <TooltipTrigger
-              onClick={onSair}
-              aria-label="Sair"
-              className="flex h-10 w-10 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.08] md:mt-auto"
-            >
-              <LogOut className="h-5 w-5 text-white/50" />
-            </TooltipTrigger>
-            <TooltipContent side="right">Sair</TooltipContent>
-          </Tooltip>
+          <button
+            type="button"
+            onClick={onSair}
+            className="mt-auto hidden flex-col items-center gap-1 rounded-xl py-2 text-xs text-white/60 hover:bg-white/[0.08] md:flex"
+          >
+            <LogOut className="h-5 w-5" />
+            Sair
+          </button>
         ) : null}
       </nav>
     </>

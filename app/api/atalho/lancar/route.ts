@@ -22,12 +22,17 @@ async function _POST(request: Request) {
   if (!valor) return NextResponse.json({ erro: "Valor inválido.", mensagem: "Erro: valor inválido." }, { status: 400 });
   if (!fornecedor) return NextResponse.json({ erro: "Informe o fornecedor.", mensagem: "Erro: faltou o fornecedor." }, { status: 400 });
 
+  const nParcelas = Math.trunc(Number(String(corpo.parcelas ?? "").replace(",", ".")));
+  const parcelas = nParcelas >= 2 && nParcelas <= 120 ? nParcelas : null;
+
   const criada = await lancarPorNome({
     valor,
     fornecedor,
     categoria: typeof corpo.categoria === "string" ? corpo.categoria : null,
     subcategoria: typeof corpo.subcategoria === "string" ? corpo.subcategoria : null,
     data: typeof corpo.data === "string" ? corpo.data : null,
+    cartao: typeof corpo.cartao === "string" ? corpo.cartao : null,
+    parcelas,
   });
 
   const classificacao = criada.categoriaNome
@@ -37,7 +42,7 @@ async function _POST(request: Request) {
   return NextResponse.json(
     {
       ok: true,
-      mensagem: `${formatador.format(valor)} em ${criada.fornecedorNome} lançado (${classificacao}).`,
+      mensagem: `${formatador.format(valor)} em ${criada.fornecedorNome} lançado${parcelas ? ` em ${parcelas}x` : ""} (${classificacao}).`,
       id: criada.id,
     },
     { status: 201 }

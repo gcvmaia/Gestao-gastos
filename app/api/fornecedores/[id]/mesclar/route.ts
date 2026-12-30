@@ -6,6 +6,7 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { comDesfazer } from "@/lib/db/desfazer";
 import { rota } from "@/lib/rota";
+import { ligarAoCartao } from "@/lib/cartoes";
 
 const mesclarSchema = z.object({
   secundarioId: z.string().trim().min(1),
@@ -54,6 +55,21 @@ async function postHandler(
         .onConflictDoNothing()
         .run();
     }
+    const ligacoes = await tx.select().from(schema.fornecedorCartoes).all();
+    const doPrincipal = ligacoes.filter((l) => l.fornecedorId === principalId);
+    const doSecundario = ligacoes.filter((l) => l.fornecedorId === secundarioId);
+    // Sem cartão = aparece em todos; só soma ligações se os dois tiverem.
+    if (doPrincipal.length > 0 && doSecundario.length > 0) {
+      for (const l of doSecundario) await ligarAoCartao(principalId, l.cartaoId, tx);
+    } else if (doPrincipal.length > 0) {
+      await tx.delete(schema.fornecedorCartoes).where(eq(schema.fornecedorCartoes.fornecedorId, principalId)).run();
+    }
+    await tx.delete(schema.fornecedorCartoes).where(eq(schema.fornecedorCartoes.fornecedorId, secundarioId)).run();
+    await tx.update(schema.recorrencias)
+      .set({ fornecedorId: principalId, fornecedorNome: principal.nome })
+      .where(eq(schema.recorrencias.fornecedorId, secundarioId))
+      .run();
+
     if (!principal.categoriaId && secundario.categoriaId) {
       await tx.update(schema.fornecedores)
         .set({

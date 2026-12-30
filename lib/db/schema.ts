@@ -141,6 +141,10 @@ export const extratoTransacoes = sqliteTable(
     revisao: text("revisao", { enum: REVISAO_CONCILIACAO }),
     /** Quando foi lançado à mão (ISO). */
     lancadoEm: text("lancado_em"),
+    cartaoId: text("cartao_id"),
+    /** Parcela ou gasto fixo que gerou este lançamento, e qual das vezes (1, 2, 3...). */
+    recorrenciaId: text("recorrencia_id"),
+    parcelaNumero: integer("parcela_numero"),
   },
   (table) => [
     index("extrato_transacoes_importacao_id_idx").on(table.importacaoId),
@@ -175,6 +179,44 @@ export const metas = sqliteTable(
   },
   (table) => [index("metas_categoria_id_idx").on(table.categoriaId)]
 );
+
+export const cartoes = sqliteTable("cartoes", {
+  id: text("id").primaryKey(),
+  nome: text("nome").notNull(),
+  tipo: text("tipo", { enum: ["credito", "debito"] }).notNull().default("credito"),
+  criadoEm: text("criado_em").notNull(),
+});
+
+/** Em quais cartões o fornecedor aparece. Sem nenhuma linha, aparece em todos. */
+export const fornecedorCartoes = sqliteTable(
+  "fornecedor_cartoes",
+  {
+    id: text("id").primaryKey(),
+    fornecedorId: text("fornecedor_id").notNull(),
+    cartaoId: text("cartao_id").notNull(),
+  },
+  (table) => [uniqueIndex("fornecedor_cartoes_par_idx").on(table.fornecedorId, table.cartaoId)]
+);
+
+/**
+ * Compras parceladas e gastos fixos. Cada vez só vira lançamento quando a data
+ * chega (lib/recorrencias.ts), então nada do futuro entra no Extrato.
+ * `valor`: parcelado = total da compra; fixo = valor por mês. `meses` null = para sempre.
+ */
+export const recorrencias = sqliteTable("recorrencias", {
+  id: text("id").primaryKey(),
+  tipo: text("tipo", { enum: ["parcela", "fixo"] }).notNull(),
+  fornecedorId: text("fornecedor_id"),
+  fornecedorNome: text("fornecedor_nome").notNull(),
+  categoriaId: text("categoria_id"),
+  subcategoriaId: text("subcategoria_id"),
+  cartaoId: text("cartao_id"),
+  valor: real("valor").notNull(),
+  meses: integer("meses"),
+  primeiraData: text("primeira_data").notNull(),
+  geradas: integer("geradas").notNull().default(0),
+  criadoEm: text("criado_em").notNull(),
+});
 
 /** Histórico do botão "Voltar": foto (JSON) das tabelas antes de cada ação. */
 export const desfazer = sqliteTable("desfazer", {

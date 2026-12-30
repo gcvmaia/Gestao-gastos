@@ -181,6 +181,7 @@ async function deleteHandler(
 
     // Na nuvem (Turso) as chaves estrangeiras não apagam em cascata: apaga os filhos à mão.
     await tx.delete(schema.fornecedorCategorias).where(eq(schema.fornecedorCategorias.fornecedorId, id)).run();
+    await tx.delete(schema.fornecedorCartoes).where(eq(schema.fornecedorCartoes.fornecedorId, id)).run();
     await tx.delete(schema.fornecedorVariacoes).where(eq(schema.fornecedorVariacoes.fornecedorId, id)).run();
     await tx.delete(schema.fornecedores).where(eq(schema.fornecedores.id, id)).run();
   });

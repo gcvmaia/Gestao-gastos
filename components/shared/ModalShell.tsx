@@ -23,13 +23,13 @@ export function ModalShell({
   onOpenChange: (aberto: boolean) => void;
   titulo: string;
   descricao?: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   footer?: React.ReactNode;
   largura?: string;
 }) {
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent className={largura}>
+      <DialogContent className={`max-h-[90dvh] overflow-y-auto ${largura}`}>
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
           {descricao ? <DialogDescription>{descricao}</DialogDescription> : null}

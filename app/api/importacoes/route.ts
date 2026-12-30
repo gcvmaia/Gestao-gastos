@@ -8,6 +8,7 @@ import { comDesfazer } from "@/lib/db/desfazer";
 import { conciliar } from "@/lib/conciliacao";
 import { normalizarTexto } from "@/lib/fornecedores/matching";
 import { rota } from "@/lib/rota";
+import { resolverCartao } from "@/lib/cartoes";
 
 async function _GET() {
   const importacoes = await db
@@ -37,6 +38,7 @@ const confirmarSchema = z.object({
   nomeArquivo: z.string().min(1),
   identificadorArquivo: z.string().min(1),
   transacoes: z.array(transacaoSchema).min(1),
+  cartaoId: z.string().min(1).optional(),
 });
 
 // Grava a importação confirmada (payload já ajustado pelo usuário no
@@ -48,6 +50,7 @@ async function postHandler(request: Request) {
   }
 
   const importacaoId = randomUUID();
+  const cartaoId = await resolverCartao(parsed.data.cartaoId);
   const resumo = { casados: 0, novos: 0, semExtrato: 0 };
 
   await db.transaction(async (tx) => {
@@ -61,7 +64,7 @@ async function postHandler(request: Request) {
       .run();
 
     // Lançamentos feitos à mão (app/atalho) que ainda não casaram com nenhum extrato.
-    const manuais = await tx
+    const semExtratoAinda = await tx
       .select()
       .from(schema.extratoTransacoes)
       .where(
@@ -72,6 +75,10 @@ async function postHandler(request: Request) {
       )
       .all();
 
+    // Lançamento de outro cartão não casa com o extrato deste.
+    const manuais = semExtratoAinda.filter(
+      (m) => !cartaoId || !m.cartaoId || m.cartaoId === cartaoId
+    );
     const resultado = conciliar(parsed.data.transacoes, manuais);
 
     const novasLinhas: (typeof schema.extratoTransacoes.$inferInsert)[] = [];
@@ -91,6 +98,7 @@ async function postHandler(request: Request) {
             valorOriginal: t.valorOriginal,
             cotacaoUsada: t.cotacaoUsada,
             revisao: manual.revisao === "revisado" ? "revisado" : null,
+            cartaoId: cartaoId ?? manual.cartaoId,
           })
           .where(eq(schema.extratoTransacoes.id, manualId))
           .run();
@@ -126,6 +134,7 @@ async function postHandler(request: Request) {
         importacaoId,
         ...t,
         origem: "extrato",
+        cartaoId,
         revisao: novo ? "novo" : null,
       });
     }

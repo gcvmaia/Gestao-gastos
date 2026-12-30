@@ -1,18 +1,14 @@
 "use client";
 
+import { formatadorMoeda } from "@/lib/client/moeda";
 import { ChevronLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { DynamicIcon } from "@/components/shared/DynamicIcon";
 import { FilterPill } from "@/components/shared/FilterPill";
-import { Surface } from "@/components/shared/Surface";
 import type { ResumoPayload } from "@/lib/resumo/calculos";
+import { intervalo, VerResumo, type Periodo } from "./VerResumo";
 import { rotuloDiaMesAno, SeletorDiaMesAno } from "./SeletorDiaMesAno";
-
-const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
 
 type Donut = ResumoPayload["donut"];
 type ItemDonut = { id: string; nome: string; valor: number; cor: string; icone?: string };
@@ -35,7 +31,11 @@ function misturarComBranco(hex: string, quantidade: number): string {
 export function DonutCategorias({
   donutGeral,
   anos,
+  cartaoId,
+  periodoGeral,
 }: {
+  cartaoId: string;
+  periodoGeral: Periodo;
   donutGeral: Donut;
   anos: string[];
 }) {
@@ -53,6 +53,7 @@ export function DonutCategorias({
     if (ano) q.set("ano", ano);
     if (mes) q.set("mes", mes);
     if (dia) q.set("dia", dia);
+    if (cartaoId) q.set("cartaoId", cartaoId);
     let cancelado = false;
     fetch(`/api/resumo?${q.toString()}`)
       .then((r) => r.json())
@@ -62,7 +63,7 @@ export function DonutCategorias({
     return () => {
       cancelado = true;
     };
-  }, [dia, mes, ano, temFiltroProprio]);
+  }, [dia, mes, ano, temFiltroProprio, cartaoId]);
 
   const donut = temFiltroProprio ? (donutProprio ?? []) : donutGeral;
   const categoriaAtiva = donut.find((c) => c.categoriaId === categoriaAtivaId) ?? null;
@@ -115,7 +116,7 @@ export function DonutCategorias({
           <ChevronLeft className="h-4 w-4" /> {categoriaAtiva.nome}
         </button>
       ) : (
-        <span>Gastos por Categoria</span>
+        <span />
       )}
       {filtro}
     </div>
@@ -123,12 +124,12 @@ export function DonutCategorias({
 
   if (donut.length === 0) {
     return (
-      <Surface>
+      <>
         {cabecalho}
         <div className="flex h-56 items-center justify-center text-center text-base text-muted-foreground">
           Sem gastos confirmados no período.
         </div>
-      </Surface>
+      </>
     );
   }
 
@@ -146,7 +147,7 @@ export function DonutCategorias({
     : donut.map((c) => ({ id: c.categoriaId, nome: c.nome, valor: c.valor, cor: c.cor }));
 
   return (
-    <Surface>
+    <>
       {cabecalho}
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
@@ -188,6 +189,11 @@ export function DonutCategorias({
           </li>
         ))}
       </ul>
-    </Surface>
+      <VerResumo
+        {...(temFiltroProprio ? intervalo(ano, mes, dia) : periodoGeral)}
+        categoriaId={categoriaAtiva?.categoriaId ?? null}
+        cartaoId={cartaoId}
+      />
+    </>
   );
 }

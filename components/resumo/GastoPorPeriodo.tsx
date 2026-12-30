@@ -2,230 +2,135 @@
 
 import { useEffect, useState } from "react";
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
-  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { Surface } from "@/components/shared/Surface";
-import {
-  blocosDoMes,
-  MESES_NOMES,
-  type ItemSerie,
-  type Nivel,
-  type RespostaSerie,
-} from "@/lib/resumo/serie";
+import { formatadorMoeda, valoresOcultos } from "@/lib/client/moeda";
+import { hojeISO } from "@/lib/data";
+import { diasNoMes, MESES_NOMES, type Nivel, type RespostaSerie } from "@/lib/resumo/serie";
 import { classeSelect } from "./SeletorDiaMesAno";
+import { intervalo, VerResumo, type Periodo } from "./VerResumo";
 
-const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
 const formatadorCompacto = new Intl.NumberFormat("pt-BR", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
 
-const COR_BASE = "#2B3B34";
-const COR_MAIOR = "#C2410C";
-const COR_MENOR = "#15803D";
+const VERDE = "#0F3D30";
 
 const NIVEIS: { valor: Nivel; rotulo: string }[] = [
-  { valor: "ano", rotulo: "Anos" },
-  { valor: "mes", rotulo: "Meses" },
-  { valor: "semana", rotulo: "Semanas" },
   { valor: "dia", rotulo: "Dias" },
+  { valor: "semana", rotulo: "Semanas" },
+  { valor: "mes", rotulo: "Meses" },
+  { valor: "ano", rotulo: "Anos" },
 ];
-
-type Params = { nivel: Nivel; ano?: number; mes?: number; semana?: number };
 
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** Nome por extenso de uma barra (usado no tooltip e na legenda). */
-function nomeCompleto(item: ItemSerie, resposta: RespostaSerie): string {
-  switch (resposta.nivel) {
-    case "ano":
-      return item.label;
-    case "mes":
-      return `${maiuscula(MESES_NOMES[Number(item.chave) - 1])} de ${resposta.ano}`;
-    case "semana":
-      return `Semana ${item.chave} (dias ${item.detalhe})`;
-    default:
-      return `Dia ${item.label} (${item.detalhe})`;
-  }
-}
-
-function titulo(r: RespostaSerie): string {
-  const mes = r.mes ? maiuscula(MESES_NOMES[r.mes - 1]) : "";
-  switch (r.nivel) {
-    case "ano":
-      return "Gasto por ano";
-    case "mes":
-      return `Gasto por mês — ${r.ano}`;
-    case "semana":
-      return `Gasto por semana — ${mes} de ${r.ano}`;
-    default: {
-      const bloco =
-        r.semana && r.ano && r.mes
-          ? blocosDoMes(r.ano, r.mes).find((b) => b.indice === r.semana)
-          : null;
-      return `Gasto por dia — ${mes} de ${r.ano}${
-        bloco ? ` · semana ${bloco.indice} (${bloco.inicio}–${bloco.fim})` : ""
-      }`;
-    }
-  }
+/** Ponto oco; cinza nos períodos sem gasto. */
+function Ponto({ cx, cy, payload, index }: Record<string, unknown>) {
+  const item = payload as { valor: number };
+  return (
+    <circle
+      key={index as number}
+      cx={cx as number}
+      cy={cy as number}
+      r={3}
+      fill="#fff"
+      stroke={item.valor === 0 ? "#aaa" : VERDE}
+      strokeWidth={1.5}
+    />
+  );
 }
 
 /**
- * Gráfico de gasto por período com navegação própria:
- * Anos → Meses → Semanas → Dias (clique numa barra pra detalhar).
- * Mostra todos os períodos (inclusive os sem gasto) pra dar pra ver o maior
- * e o menor. Independente do filtro geral (que só define o ponto de partida).
+ * Linha do gasto por período. A curva é "monotone": suaviza sem passar acima
+ * nem abaixo dos valores reais. Tocar num ponto mostra o valor.
  */
 export function GastoPorPeriodo({
   anoGlobal,
   mesGlobal,
+  cartaoId,
 }: {
   anoGlobal: string;
   mesGlobal: string;
+  cartaoId: string;
 }) {
-  // Ponto de partida acompanha o filtro geral; sem filtro, decide após a 1ª resposta.
-  const [params, setParams] = useState<Params | null>(() => {
-    if (anoGlobal && mesGlobal)
-      return { nivel: "semana", ano: Number(anoGlobal), mes: Number(mesGlobal) };
-    if (anoGlobal) return { nivel: "mes", ano: Number(anoGlobal) };
-    return null;
-  });
+  const hoje = hojeISO();
+  const [nivel, setNivel] = useState<Nivel>(anoGlobal && !mesGlobal ? "mes" : "dia");
+  const [ano, setAno] = useState(Number(anoGlobal || hoje.slice(0, 4)));
+  const [mes, setMes] = useState(Number(mesGlobal || hoje.slice(5, 7)));
   const [dados, setDados] = useState<RespostaSerie | null>(null);
 
   useEffect(() => {
-    const efetivo: Params = params ?? { nivel: "ano" };
-    const q = new URLSearchParams({ nivel: efetivo.nivel });
-    if (efetivo.ano) q.set("ano", String(efetivo.ano));
-    if (efetivo.mes) q.set("mes", String(efetivo.mes));
-    if (efetivo.semana) q.set("semana", String(efetivo.semana));
-
+    const q = new URLSearchParams({ nivel, ano: String(ano), mes: String(mes) });
+    if (cartaoId) q.set("cartaoId", cartaoId);
     let cancelado = false;
-    fetch(`/api/resumo/serie?${q.toString()}`)
+    fetch(`/api/resumo/serie?${q}`)
       .then((r) => r.json())
       .then((r: RespostaSerie) => {
-        if (cancelado) return;
-        if (params === null) {
-          // Início automático: vários anos -> visão por ano; um só -> por mês.
-          if (r.anosDisponiveis.length > 1) {
-            setParams({ nivel: "ano" });
-          } else {
-            setParams({ nivel: "mes", ano: r.anosDisponiveis[0] });
-          }
-          return;
-        }
-        setDados(r);
+        if (!cancelado) setDados(r);
       });
     return () => {
       cancelado = true;
     };
-  }, [params]);
+  }, [nivel, ano, mes, cartaoId]);
 
-  if (!dados) {
-    return (
-      <Surface className="flex h-72 items-center justify-center text-base text-muted-foreground">
-        Carregando...
-      </Surface>
-    );
+  const anos = [...new Set([...(dados?.anosDisponiveis ?? []), ano])].sort((a, b) => b - a);
+  const porMes = nivel === "dia" || nivel === "semana";
+
+  // Dias, semanas e meses que ainda não chegaram não entram como zero.
+  const itens = (dados?.nivel === nivel ? dados.itens : []).filter((i) => {
+    const n = Number(i.chave);
+    const [a, m, d] = hoje.split("-").map(Number);
+    if (i.valor > 0) return true;
+    if (nivel === "dia") return ano * 10000 + mes * 100 + n <= a * 10000 + m * 100 + d;
+    if (nivel === "semana") return ano * 10000 + mes * 100 + (n - 1) * 7 + 1 <= a * 10000 + m * 100 + d;
+    if (nivel === "mes") return ano * 100 + n <= a * 100 + m;
+    return true;
+  });
+
+  let periodo: Periodo = { de: "", ate: "" };
+  if (nivel === "mes") periodo = intervalo(String(ano), "", "");
+  else if (porMes) {
+    periodo = intervalo(String(ano), String(mes), "");
+    // Mês em andamento: compara os mesmos dias do mês anterior.
+    if (periodo.ate > hoje && periodo.de <= hoje) {
+      periodo = { de: periodo.de, ate: hoje.slice(0, 8) + String(Math.min(Number(hoje.slice(8)), diasNoMes(ano, mes))).padStart(2, "0") };
+    }
   }
-
-  const semAnos = dados.anosDisponiveis.length === 0;
-
-  function mudarNivel(novo: Nivel) {
-    if (!dados || novo === dados.nivel) return;
-    const ano =
-      dados.ano ??
-      (dados.nivel === "ano" && dados.maior ? Number(dados.maior.chave) : dados.anosDisponiveis[0]);
-    const mes =
-      dados.mes ?? (dados.nivel === "mes" && dados.maior ? Number(dados.maior.chave) : 1);
-    if (novo === "ano") setParams({ nivel: "ano" });
-    else if (novo === "mes") setParams({ nivel: "mes", ano });
-    else setParams({ nivel: novo, ano, mes });
-  }
-
-  function irPara(item: ItemSerie) {
-    if (!item.proximo) return;
-    setParams({ ...item.proximo });
-  }
-
-  const dadosGrafico = dados.itens.map((i) => ({
-    ...i,
-    nomeCompleto: nomeCompleto(i, dados),
-  }));
-  const semGasto = dados.itens.filter((i) => i.valor === 0).length;
-  const temGasto = dados.itens.some((i) => i.valor > 0);
-  const anosLista = dados.anosDisponiveis;
-  const blocos = dados.ano && dados.mes ? blocosDoMes(dados.ano, dados.mes) : [];
 
   return (
-    <Surface>
-      <h2 className="mb-2 text-base font-medium">{titulo(dados)}</h2>
-
+    <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="inline-flex overflow-hidden rounded-lg border border-input">
           {NIVEIS.map((n) => (
             <button
               key={n.valor}
               type="button"
-              onClick={() => mudarNivel(n.valor)}
+              onClick={() => setNivel(n.valor)}
               className={
-                "px-3 py-1 text-sm " +
-                (dados.nivel === n.valor
+                "px-2.5 py-1 text-sm " +
+                (nivel === n.valor
                   ? "bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:text-foreground")
+                  : "bg-background text-muted-foreground")
               }
             >
               {n.rotulo}
             </button>
           ))}
         </div>
-
-        {dados.nivel !== "ano" && !semAnos ? (
-          <select
-            aria-label="Ano"
-            className={classeSelect + " !w-auto"}
-            value={dados.ano ?? ""}
-            onChange={(e) =>
-              setParams({
-                nivel: dados.nivel,
-                ano: Number(e.target.value),
-                mes: dados.mes ?? undefined,
-                semana: undefined,
-              })
-            }
-          >
-            {[...new Set([...anosLista, ...(dados.ano ? [dados.ano] : [])])]
-              .sort((a, b) => b - a)
-              .map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-          </select>
-        ) : null}
-
-        {dados.nivel === "semana" || dados.nivel === "dia" ? (
+        {porMes ? (
           <select
             aria-label="Mês"
             className={classeSelect + " !w-auto"}
-            value={dados.mes ?? 1}
-            onChange={(e) =>
-              setParams({
-                nivel: dados.nivel,
-                ano: dados.ano ?? undefined,
-                mes: Number(e.target.value),
-                semana: undefined,
-              })
-            }
+            value={mes}
+            onChange={(e) => setMes(Number(e.target.value))}
           >
             {MESES_NOMES.map((nome, i) => (
               <option key={nome} value={i + 1}>
@@ -234,116 +139,74 @@ export function GastoPorPeriodo({
             ))}
           </select>
         ) : null}
-
-        {dados.nivel === "dia" ? (
+        {nivel !== "ano" ? (
           <select
-            aria-label="Semana"
+            aria-label="Ano"
             className={classeSelect + " !w-auto"}
-            value={dados.semana ?? ""}
-            onChange={(e) =>
-              setParams({
-                nivel: "dia",
-                ano: dados.ano ?? undefined,
-                mes: dados.mes ?? undefined,
-                semana: e.target.value ? Number(e.target.value) : undefined,
-              })
-            }
+            value={ano}
+            onChange={(e) => setAno(Number(e.target.value))}
           >
-            <option value="">Mês todo</option>
-            {blocos.map((b) => (
-              <option key={b.indice} value={b.indice}>
-                Semana {b.indice} ({b.inicio}–{b.fim})
+            {anos.map((a) => (
+              <option key={a} value={a}>
+                {a}
               </option>
             ))}
           </select>
         ) : null}
       </div>
 
-      {semAnos ? (
-        <div className="flex h-56 items-center justify-center text-center text-base text-muted-foreground">
-          Sem gastos confirmados ainda.
-        </div>
-      ) : (
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={dadosGrafico} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-strong)" />
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                fontSize={13}
-                interval={dadosGrafico.length > 16 ? "preserveStartEnd" : 0}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                fontSize={13}
-                width={72}
-                tickFormatter={(v: number) => `R$ ${formatadorCompacto.format(v)}`}
-              />
-              <Tooltip
-                cursor={{ fill: "rgba(0,0,0,0.05)" }}
-                content={({ active, payload }) => {
-                  if (!active || !payload || payload.length === 0) return null;
-                  const item = payload[0].payload as (typeof dadosGrafico)[number];
-                  return (
-                    <div className="rounded-md border bg-background px-3 py-2 text-sm shadow">
-                      <div className="font-medium">{item.nomeCompleto}</div>
-                      <div>{formatadorMoeda.format(item.valor)}</div>
-                      {item.proximo ? (
-                        <div className="text-muted-foreground">Clique pra detalhar</div>
-                      ) : null}
+      <div className="h-56">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={itens} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--border-strong)" />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              axisLine={false}
+              fontSize={12}
+              interval="preserveStartEnd"
+              minTickGap={12}
+            />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              fontSize={12}
+              width={40}
+              tickFormatter={(v: number) => (valoresOcultos() ? "••" : formatadorCompacto.format(v))}
+            />
+            <Tooltip
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const item = payload[0].payload as (typeof itens)[number];
+                return (
+                  <div className="rounded-md border bg-background px-3 py-2 text-sm shadow">
+                    <div className="font-medium">
+                      {nivel === "dia"
+                        ? `Dia ${item.label} (${item.detalhe})`
+                        : nivel === "semana"
+                          ? `Dias ${item.detalhe}`
+                          : item.label}
                     </div>
-                  );
-                }}
-              />
-              <Bar
-                dataKey="valor"
-                radius={[4, 4, 0, 0]}
-                isAnimationActive={false}
-                onClick={(_d, index) => irPara(dadosGrafico[index])}
-              >
-                {dadosGrafico.map((d) => (
-                  <Cell
-                    key={d.chave}
-                    fill={
-                      dados.maior && d.chave === dados.maior.chave
-                        ? COR_MAIOR
-                        : dados.menor && d.chave === dados.menor.chave
-                          ? COR_MENOR
-                          : COR_BASE
-                    }
-                    className={d.proximo ? "cursor-pointer" : undefined}
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
+                    <div>{formatadorMoeda.format(item.valor)}</div>
+                  </div>
+                );
+              }}
+            />
+            <Area
+              type="monotone"
+              dataKey="valor"
+              stroke={VERDE}
+              strokeWidth={2}
+              fill={VERDE}
+              fillOpacity={0.07}
+              dot={Ponto}
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
 
-      {temGasto ? (
-        <div className="mt-2 space-y-0.5 text-sm text-muted-foreground">
-          {dados.maior ? (
-            <p>
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: COR_MAIOR }} />
-              Maior gasto: <strong className="text-foreground">{nomeCompleto(dados.maior, dados)}</strong>{" "}
-              ({formatadorMoeda.format(dados.maior.valor)})
-            </p>
-          ) : null}
-          {dados.menor ? (
-            <p>
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: COR_MENOR }} />
-              Menor gasto: <strong className="text-foreground">{nomeCompleto(dados.menor, dados)}</strong>{" "}
-              ({formatadorMoeda.format(dados.menor.valor)})
-            </p>
-          ) : null}
-          {semGasto > 0 ? <p>{semGasto} sem gasto neste recorte.</p> : null}
-        </div>
-      ) : !semAnos ? (
-        <p className="mt-2 text-sm text-muted-foreground">Sem gastos confirmados neste recorte.</p>
-      ) : null}
-    </Surface>
+      <VerResumo {...periodo} cartaoId={cartaoId} />
+    </div>
   );
 }

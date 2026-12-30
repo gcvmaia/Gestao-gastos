@@ -1,9 +1,10 @@
 "use client";
 
-import { Smartphone } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Smartphone, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CardDoMes } from "@/components/inicio/CardDoMes";
+import { useCartoes } from "@/components/shared/CartoesProvider";
 import { Button } from "@/components/ui/button";
-import { IndicatorLine } from "@/components/shared/IndicatorBar";
 import type { StatusTransacao } from "@/lib/db/schema";
 import type {
   ExtratoImportacao,
@@ -19,7 +20,6 @@ import {
 } from "./FiltrosExtrato";
 import { HistoricoImportacoes } from "./HistoricoImportacoes";
 import { ImportModal } from "./ImportModal";
-import { LancarGastoModal } from "./LancarGastoModal";
 import { RemoverImportacaoModal } from "./RemoverImportacaoModal";
 import { RemoverTransacaoModal } from "./RemoverTransacaoModal";
 import { TabelaTransacoes } from "./TabelaTransacoes";
@@ -34,7 +34,10 @@ export function ExtratoScreen() {
   const [transacaoParaRemover, setTransacaoParaRemover] =
     useState<TransacaoExpandida | null>(null);
   const [arquivoImportando, setArquivoImportando] = useState<File | null>(null);
-  const [lancando, setLancando] = useState(false);
+  const inputArquivoRef = useRef<HTMLInputElement>(null);
+  const { cartaoId } = useCartoes();
+  // Muda quando algo é alterado, pro card do mês recalcular.
+  const [versao, setVersao] = useState(0);
   const [importacaoParaRemover, setImportacaoParaRemover] =
     useState<ExtratoImportacao | null>(null);
 
@@ -50,8 +53,11 @@ export function ExtratoScreen() {
       params.set("subcategoriaIds", filtros.subcategoriaIds.join(","));
     if (filtros.fornecedorTexto) params.set("fornecedor", filtros.fornecedorTexto);
 
+    if (cartaoId) params.set("cartaoId", cartaoId);
+
     const res = await fetch(`/api/transacoes?${params.toString()}`);
     setTransacoesTodas(await res.json());
+    setVersao((v) => v + 1);
   }
 
   async function carregarImportacoes() {
@@ -88,6 +94,7 @@ export function ExtratoScreen() {
     filtros.categoriaIds,
     filtros.subcategoriaIds,
     filtros.fornecedorTexto,
+    cartaoId,
   ]);
 
   // Indicadores refletem os filtros ativos (exceto status, que é o próprio
@@ -110,7 +117,6 @@ export function ExtratoScreen() {
   const totalRevisar = conciliacao.novos + conciliacao.semExtrato;
 
   const contagens = {
-    confirmadas: transacoesTodas.filter((t) => t.status === "confirmada").length,
     sugeridas: transacoesTodas.filter((t) => t.status === "sugerida").length,
     pendentes: transacoesTodas.filter((t) => t.status === "pendente").length,
   };
@@ -175,56 +181,49 @@ export function ExtratoScreen() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">Extrato</h1>
-
-      <div className="mt-1">
-        <IndicatorLine
-          itens={[
-            {
-              chave: "confirmadas",
-              label: "confirmadas",
-              valor: contagens.confirmadas,
-              onClick: () => setFiltros((f) => ({ ...f, status: "confirmada" })),
-            },
-            {
-              chave: "sugeridas",
-              label: "sugeridas",
-              valor: contagens.sugeridas,
-              onClick: () => setFiltros((f) => ({ ...f, status: "sugerida" })),
-            },
-            {
-              chave: "pendentes",
-              label: "pendentes",
-              valor: contagens.pendentes,
-              onClick: () => setFiltros((f) => ({ ...f, status: "pendente" })),
-            },
-            {
-              chave: "importados",
-              label: "extratos importados",
-              valor: importacoes.length,
-            },
-            ...(totalRevisar > 0
-              ? [
-                  {
-                    chave: "revisar",
-                    label: "para revisar",
-                    valor: totalRevisar,
-                    onClick: () => setFiltros((f) => ({ ...f, status: "revisar" })),
-                  },
-                ]
-              : []),
-          ]}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">Início</h1>
+        <input
+          ref={inputArquivoRef}
+          type="file"
+          accept=".csv,.xls,.xlsx,.pdf"
+          className="hidden"
+          onChange={(e) => {
+            const arquivo = e.target.files?.[0];
+            if (arquivo) setArquivoImportando(arquivo);
+            e.target.value = "";
+          }}
         />
+        <Button variant="outline" size="sm" onClick={() => inputArquivoRef.current?.click()}>
+          <Upload />
+          Importar
+        </Button>
       </div>
 
-      <div className="mt-4">
-        <FiltrosExtrato
-          filtros={filtros}
-          onChange={setFiltros}
-          fornecedores={fornecedores}
-          onArquivoSelecionado={setArquivoImportando}
-          onLancar={() => setLancando(true)}
-        />
+      <div className="mt-3">
+        <CardDoMes cartaoId={cartaoId} recarga={versao} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <FiltrosExtrato filtros={filtros} onChange={setFiltros} fornecedores={fornecedores} />
+        {[
+          { status: "pendente" as const, n: contagens.pendentes, rotulo: "pendente" },
+          { status: "sugerida" as const, n: contagens.sugeridas, rotulo: "sugerida" },
+        ]
+          .filter((c) => c.n > 0)
+          .map((c) => (
+            <button
+              key={c.status}
+              type="button"
+              className="rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900"
+              onClick={() =>
+                setFiltros((f) => ({ ...f, status: f.status === c.status ? "todos" : c.status }))
+              }
+            >
+              {c.n} {c.rotulo}
+              {c.n === 1 ? "" : "s"}
+            </button>
+          ))}
       </div>
 
       {totalRevisar > 0 ? (
@@ -306,13 +305,6 @@ export function ExtratoScreen() {
       ) : null}
 
       <HistoricoImportacoes importacoes={importacoes} onRemover={setImportacaoParaRemover} />
-
-      <LancarGastoModal
-        aberto={lancando}
-        fornecedores={fornecedores}
-        onClose={() => setLancando(false)}
-        onLancado={recarregarTudo}
-      />
 
       <ImportModal
         arquivo={arquivoImportando}

@@ -6,6 +6,8 @@ import { gerarAnaliseDetalhada } from "@/lib/resumo/analise-detalhada";
 import { calcularResumo } from "@/lib/resumo/calculos";
 import { calcularInsights } from "@/lib/resumo/insights";
 import { rota } from "@/lib/rota";
+import { resumoDoMes } from "@/lib/resumo/inicio";
+import { hojeISO } from "@/lib/data";
 
 // Endpoint agregado único do Resumo — mantém a regra crítica "só
 // status = confirmada entra em qualquer cálculo" centralizada num único
@@ -23,6 +25,7 @@ async function _GET(request: NextRequest) {
   if (periodoDe) condicoesPeriodo.push(gte(schema.extratoTransacoes.data, periodoDe));
   if (periodoAte) condicoesPeriodo.push(lte(schema.extratoTransacoes.data, periodoAte));
 
+  const cartaoId = params.get("cartaoId");
   const todasNoPeriodo = (await db
     .select()
     .from(schema.extratoTransacoes)
@@ -31,6 +34,7 @@ async function _GET(request: NextRequest) {
     .filter((t) => {
       // data é "yyyy-MM-dd"
       const [a, m, d] = t.data.split("-");
+      if (cartaoId && t.cartaoId !== cartaoId) return false;
       if (ano && a !== ano.padStart(4, "0")) return false;
       if (mes && m !== mes.padStart(2, "0")) return false;
       if (dia && d !== dia.padStart(2, "0")) return false;
@@ -38,7 +42,9 @@ async function _GET(request: NextRequest) {
     });
 
   // Anos que têm transações (pra montar o seletor), independente do filtro atual.
-  const todasTransacoes = await db.select().from(schema.extratoTransacoes).all();
+  const todasTransacoes = (await db.select().from(schema.extratoTransacoes).all()).filter(
+    (t) => !cartaoId || t.cartaoId === cartaoId
+  );
   const anosDisponiveis = [
     ...new Set(todasTransacoes.map((t) => t.data.slice(0, 4))),
   ].sort((x, y) => Number(y) - Number(x));
@@ -64,7 +70,12 @@ async function _GET(request: NextRequest) {
   );
 
   const metas = await db.select().from(schema.metas).all();
+  const planos = (await db.select().from(schema.recorrencias).all()).filter(
+    (p) => !cartaoId || p.cartaoId === cartaoId
+  );
+  const doMes = resumoDoMes(todasTransacoes, planos, new Map(), hojeISO());
   const insights = calcularInsights({
+    projecaoDoMes: { mes: doMes.mes, valor: doMes.projecao },
     todas: todasTransacoes,
     filtradas: todasNoPeriodo,
     filtro: {

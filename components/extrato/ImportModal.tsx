@@ -1,7 +1,9 @@
 "use client";
 
+import { formatadorMoeda } from "@/lib/client/moeda";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useCartoes } from "@/components/shared/CartoesProvider";
 import { ModalShell } from "@/components/shared/ModalShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,11 +14,6 @@ import type {
   TransacaoParaConfirmar,
   TransacaoProposta,
 } from "@/lib/types";
-
-const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
 
 type Fase = "carregando" | "mapeamento" | "preview" | "erro";
 
@@ -34,6 +31,9 @@ export function ImportModal({
   const [preview, setPreview] = useState<PreviewImportacao | null>(null);
   const [cotacoesEditadas, setCotacoesEditadas] = useState<Record<string, string>>({});
   const [confirmando, setConfirmando] = useState(false);
+  const { cartoes, cartaoId: cartaoDaTela } = useCartoes();
+  const [cartaoEscolhido, setCartaoEscolhido] = useState("");
+  const cartaoId = cartaoEscolhido || cartaoDaTela;
 
   const [modoValor, setModoValor] = useState<"unico" | "creditoDebito">("unico");
   const [mapa, setMapa] = useState<{
@@ -116,6 +116,7 @@ export function ImportModal({
     setPreview(null);
     setErro(null);
     setMapa({ data: null, descricao: null, valor: null, credito: null, debito: null });
+    setCartaoEscolhido("");
     onClose();
   }
 
@@ -158,6 +159,7 @@ export function ImportModal({
           nomeArquivo: preview.nomeArquivo,
           identificadorArquivo: preview.identificadorArquivo,
           transacoes,
+          ...(cartaoId ? { cartaoId } : {}),
         }),
       });
       if (!res.ok) throw new Error();
@@ -198,7 +200,7 @@ export function ImportModal({
             <Button variant="outline" onClick={fechar} disabled={confirmando}>
               Cancelar
             </Button>
-            <Button onClick={confirmar} disabled={!todasResolvidas || confirmando}>
+            <Button onClick={confirmar} disabled={!todasResolvidas || confirmando || (cartoes.length > 1 && !cartaoId)}>
               Confirmar importação
             </Button>
           </>
@@ -292,6 +294,24 @@ export function ImportModal({
 
       {fase === "preview" && preview ? (
         <div className="space-y-4">
+          {cartoes.length > 1 ? (
+            <div className="space-y-1">
+              <Label className="text-sm">De qual cartão é esse extrato?</Label>
+              <select
+                className="h-9 w-full rounded-lg border border-input bg-transparent px-2 text-base"
+                value={cartaoId}
+                onChange={(e) => setCartaoEscolhido(e.target.value)}
+              >
+                <option value="">Selecione...</option>
+                {cartoes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
           {preview.arquivoJaImportado ? (
             <p className="rounded-md bg-amber-100 p-3 text-base text-amber-900">
               Este arquivo já foi importado em{" "}

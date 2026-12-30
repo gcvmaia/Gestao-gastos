@@ -18,9 +18,12 @@ export const TABELAS: { nome: string; tabela: any }[] = [
   { nome: "categorias", tabela: schema.categorias },
   { nome: "subcategorias", tabela: schema.subcategorias },
   { nome: "metas", tabela: schema.metas },
+  { nome: "cartoes", tabela: schema.cartoes },
   { nome: "fornecedores", tabela: schema.fornecedores },
   { nome: "fornecedor_variacoes", tabela: schema.fornecedorVariacoes },
   { nome: "fornecedor_categorias", tabela: schema.fornecedorCategorias },
+  { nome: "fornecedor_cartoes", tabela: schema.fornecedorCartoes },
+  { nome: "recorrencias", tabela: schema.recorrencias },
   { nome: "extrato_importacoes", tabela: schema.extratoImportacoes },
   { nome: "extrato_transacoes", tabela: schema.extratoTransacoes },
 ];

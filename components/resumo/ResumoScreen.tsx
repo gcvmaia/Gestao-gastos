@@ -1,5 +1,6 @@
 "use client";
 
+import { formatadorMoeda } from "@/lib/client/moeda";
 import { useEffect, useState } from "react";
 import { FilterPill } from "@/components/shared/FilterPill";
 import { IndicatorHeroBar } from "@/components/shared/IndicatorBar";
@@ -8,16 +9,16 @@ import { Label } from "@/components/ui/label";
 import type { AnaliseDetalhada as Analise } from "@/lib/resumo/analise-detalhada";
 import type { ResumoPayload } from "@/lib/resumo/calculos";
 import type { Insights } from "@/lib/resumo/insights";
+import { useCartoes } from "@/components/shared/CartoesProvider";
+import { SeletorCartao } from "@/components/shared/SeletorCartao";
+import { CartaoRecolhivel } from "./CartaoRecolhivel";
+import { Recorrencias } from "./Recorrencias";
+import { intervalo } from "./VerResumo";
 import { AnaliseResumo, type OpcaoMeta } from "./AnaliseResumo";
 import { DonutCategorias } from "./DonutCategorias";
 import { GastoPorPeriodo } from "./GastoPorPeriodo";
 import { rotuloDiaMesAno, SeletorDiaMesAno } from "./SeletorDiaMesAno";
 import { TabelaCategoriaSubcategoria } from "./TabelaCategoriaSubcategoria";
-
-const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
 
 type ResumoResposta = ResumoPayload & {
   analise: Analise;
@@ -34,6 +35,7 @@ export function ResumoScreen() {
   const [dia, setDia] = useState("");
   const [resumo, setResumo] = useState<ResumoResposta | null>(null);
   const [recarga, setRecarga] = useState(0);
+  const { cartaoId } = useCartoes();
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -42,11 +44,12 @@ export function ResumoScreen() {
     if (ano) params.set("ano", ano);
     if (mes) params.set("mes", mes);
     if (dia) params.set("dia", dia);
+    if (cartaoId) params.set("cartaoId", cartaoId);
 
     fetch(`/api/resumo?${params.toString()}`)
       .then((r) => r.json())
       .then(setResumo);
-  }, [periodoDe, periodoAte, ano, mes, dia, recarga]);
+  }, [periodoDe, periodoAte, ano, mes, dia, recarga, cartaoId]);
 
   const temFiltroData = Boolean(ano || mes || dia);
   const temIntervalo = Boolean(periodoDe || periodoAte);
@@ -61,6 +64,8 @@ export function ResumoScreen() {
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Resumo</h1>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+        <SeletorCartao />
         <FilterPill label={periodoLabel} ativo={temFiltroData || temIntervalo} align="end">
           <div className="space-y-3">
             <SeletorDiaMesAno
@@ -108,12 +113,12 @@ export function ResumoScreen() {
             ) : null}
           </div>
         </FilterPill>
+        </div>
       </div>
 
       {resumo && resumo.transparencia.naoConfirmadas > 0 ? (
         <p className="mt-2 rounded-md bg-amber-100 px-3 py-2 text-base text-amber-900">
-          {resumo.transparencia.naoConfirmadas} transações ainda não confirmadas não entram
-          nesse resumo.
+          {resumo.transparencia.naoConfirmadas} pendentes ficam de fora.
         </p>
       ) : null}
 
@@ -145,11 +150,29 @@ export function ResumoScreen() {
             />
           </div>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <DonutCategorias donutGeral={resumo.donut} anos={resumo.anosDisponiveis} />
-            {/* key: ao mudar o filtro geral, o gráfico recomeça a partir dele. */}
-            <GastoPorPeriodo key={`${ano}-${mes}`} anoGlobal={ano} mesGlobal={mes} />
+          <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+            <CartaoRecolhivel titulo="Gastos por categoria">
+              <DonutCategorias
+                donutGeral={resumo.donut}
+                anos={resumo.anosDisponiveis}
+                cartaoId={cartaoId}
+                periodoGeral={
+                  temFiltroData ? intervalo(ano, mes, dia) : { de: periodoDe, ate: periodoAte }
+                }
+              />
+            </CartaoRecolhivel>
+            <CartaoRecolhivel titulo="Gasto por período">
+              {/* key: ao mudar o filtro, o gráfico recomeça a partir dele. */}
+              <GastoPorPeriodo
+                key={`${ano}-${mes}-${cartaoId}`}
+                anoGlobal={ano}
+                mesGlobal={mes}
+                cartaoId={cartaoId}
+              />
+            </CartaoRecolhivel>
           </div>
+
+          <Recorrencias cartaoId={cartaoId} onAlterado={() => setRecarga((n) => n + 1)} />
 
           <div className="mt-4">
             <TabelaCategoriaSubcategoria arvore={resumo.arvore} />

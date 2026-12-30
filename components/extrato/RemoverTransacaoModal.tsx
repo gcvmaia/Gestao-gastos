@@ -1,15 +1,11 @@
 "use client";
 
+import { formatadorMoeda } from "@/lib/client/moeda";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ModalShell } from "@/components/shared/ModalShell";
 import { Button } from "@/components/ui/button";
 import type { TransacaoExpandida } from "@/lib/types";
-
-const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
 
 export function RemoverTransacaoModal({
   transacao,

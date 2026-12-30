@@ -1,5 +1,6 @@
 "use client";
 
+import { formatadorMoeda } from "@/lib/client/moeda";
 import { Check, Pencil, Smartphone } from "lucide-react";
 import { CategoriaBadge } from "@/components/shared/CategoriaBadge";
 import { BotaoLixeira } from "@/components/shared/BotaoLixeira";
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/tooltip";
 import type { TransacaoExpandida } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ListaCompacta } from "./ListaCompacta";
 import { StatusFlag } from "./StatusFlag";
 
 const formatadorData = new Intl.DateTimeFormat("pt-BR", {
@@ -32,11 +34,6 @@ const formatadorHora = new Intl.DateTimeFormat("pt-BR", {
   month: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-});
-
-const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
 });
 
 function SeloRevisao({ t }: { t: TransacaoExpandida }) {
@@ -190,8 +187,7 @@ export function TabelaTransacoes({
         </p>
         {!temImportacao ? (
           <p className="text-base text-muted-foreground">
-            Use o botão &quot;Importar&quot; na barra de filtros pra trazer seu
-            primeiro extrato.
+            Use &quot;Importar&quot; pra trazer seu primeiro extrato, ou lance um gasto.
           </p>
         ) : null}
       </div>
@@ -218,68 +214,18 @@ export function TabelaTransacoes({
   // todas as colunas, cartões quando não cabem (celular, janela estreita).
   return (
     <div className="@container">
-      <div className="overflow-hidden rounded-xl border border-border-strong bg-surface-2 @5xl:hidden">
-        <label className="flex items-center gap-3 border-b border-border-strong px-3 py-2 text-sm text-muted-foreground">
-          <Checkbox
-            checked={todasVisiveisSelecionadas}
-            onCheckedChange={onToggleSelecaoTodas}
-            aria-label="Selecionar todas"
-          />
-          Selecionar todas
-        </label>
-        <ul>
-          {transacoes.map((t) => (
-            <li
-              key={t.id}
-              onClick={() => onEditar(t)}
-              className={cn(
-                "flex cursor-pointer gap-3 border-b border-border-strong px-3 py-3 last:border-0",
-                corDaLinha(t)
-              )}
-            >
-              <div className="pt-1" onClick={(e) => e.stopPropagation()}>
-                <Checkbox
-                  checked={selecionadas.has(t.id)}
-                  onCheckedChange={() => onToggleSelecao(t.id)}
-                  aria-label="Selecionar transação"
-                />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="flex min-w-0 items-center gap-1.5 font-medium">
-                    <span className="truncate">
-                      {t.fornecedor?.nome ?? (
-                        <span className="font-normal text-muted-foreground">Sem fornecedor</span>
-                      )}
-                    </span>
-                    <IconeManual t={t} />
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 font-medium whitespace-nowrap",
-                      t.valor < 0 ? "text-red-600" : "text-emerald-600"
-                    )}
-                  >
-                    <Valor t={t} />
-                  </span>
-                </div>
-                <p className="truncate text-sm text-muted-foreground">
-                  {formatadorData.format(new Date(`${t.data}T00:00:00`))} · <Descricao t={t} />
-                </p>
-                <CategoriaBadge categoria={t.categoria} subcategoria={t.subcategoria} />
-                <div
-                  className="flex flex-wrap items-center justify-between gap-2"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex flex-wrap items-center gap-2">{selo(t)}</div>
-                  <div className="ml-auto">
-                    <Acoes t={t} onAprovar={onAprovar} onEditar={onEditar} onRemover={onRemover} />
-                  </div>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+      <div className="@5xl:hidden">
+        <ListaCompacta
+          transacoes={transacoes}
+          selecionadas={selecionadas}
+          onToggleSelecao={onToggleSelecao}
+          onToggleSelecaoTodas={onToggleSelecaoTodas}
+          onToggleFlag={onToggleFlag}
+          onRecusarSugestao={onRecusarSugestao}
+          onEditar={onEditar}
+          onRemover={onRemover}
+          onAprovar={onAprovar}
+        />
       </div>
 
       <div className="hidden overflow-x-auto rounded-xl border border-border-strong bg-surface-2 @5xl:block">

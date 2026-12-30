@@ -4,6 +4,7 @@ import { Plus, Star, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useCategorias } from "@/components/shared/CategoriasProvider";
+import { useCartoes } from "@/components/shared/CartoesProvider";
 import { ModalShell } from "@/components/shared/ModalShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,11 +29,16 @@ export function FornecedorModal({
   estado,
   onClose,
   onSalvo,
+  onMesclar,
+  onExcluir,
 }: {
   estado: EstadoModalFornecedor;
   onClose: () => void;
   onSalvo: () => void;
+  onMesclar: (fornecedor: FornecedorComVariacoes) => void;
+  onExcluir: (fornecedor: FornecedorComVariacoes) => void;
 }) {
+  const { cartaoId } = useCartoes();
   const { categorias, subcategorias, recarregar } = useCategorias();
   const [nome, setNome] = useState("");
   const [pares, setPares] = useState<ParTexto[]>([PAR_VAZIO]);
@@ -204,6 +210,7 @@ export function FornecedorModal({
             subcategoriaId: principal.subcategoriaId,
             categorias: idsPares,
             variacoes: variacoesNovas,
+            ...(cartaoId ? { cartaoId } : {}),
           }),
         });
         if (!res.ok) throw new Error((await lerErro(res)) || "Erro ao salvar fornecedor.");
@@ -395,6 +402,23 @@ export function FornecedorModal({
           </Button>
         </div>
       </div>
+
+      {estado?.modo === "editar" ? (
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => onMesclar(estado.fornecedor)}>
+            Mesclar com outro
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            onClick={() => onExcluir(estado.fornecedor)}
+          >
+            Excluir fornecedor
+          </Button>
+        </div>
+      ) : null}
 
       {perguntarRetroativo && pares.length === 1 ? (
         <label className="flex items-center gap-2 text-base">

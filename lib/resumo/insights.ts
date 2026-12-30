@@ -438,6 +438,8 @@ export function calcularInsights(args: {
   subcategorias: Subcategoria[];
   fornecedores: Fornecedor[];
   metas: Meta[];
+  /** Projeção do mês atual igual à do Início (fixos e parcelas pelo valor exato). */
+  projecaoDoMes?: { mes: string; valor: number };
 }): Insights {
   const { todas, filtradas, filtro, categorias, subcategorias, fornecedores, metas } = args;
 
@@ -853,11 +855,14 @@ export function calcularInsights(args: {
     const ritmoRef = ritmoDoDia(gastosRef, diaCorte);
     const diasRestantes = totalDiasRef - diaCorte;
     // Gasto até agora + ritmo do dia a dia nos dias que faltam (sem repetir pagamentos grandes pontuais).
-    const projetadoMes = encerrado ? gastoRef : gastoRef + ritmoRef.tipico * diasRestantes;
+    const exata = args.projecaoDoMes?.mes === `${refAno}-${pad(refMes)}` ? args.projecaoDoMes.valor : null;
+    const projetadoMes = encerrado ? gastoRef : (exata ?? gastoRef + ritmoRef.tipico * diasRestantes);
     let status: Projecao["status"] = "sem_meta";
     let mensagem = encerrado
       ? `Em ${nomeMes(refAno, refMes)} você gastou ${dinheiro(gastoRef)}.`
-      : `Você já gastou ${dinheiro(gastoRef)} e, no ritmo do dia a dia (${dinheiro(ritmoRef.tipico)} por dia), o mês deve fechar em ${dinheiro(projetadoMes)}.${notaPagamentosGrandes(ritmoRef)}`;
+      : exata !== null
+        ? `Você já gastou ${dinheiro(gastoRef)} e o mês deve fechar em ${dinheiro(projetadoMes)}.`
+        : `Você já gastou ${dinheiro(gastoRef)} e, no ritmo do dia a dia (${dinheiro(ritmoRef.tipico)} por dia), o mês deve fechar em ${dinheiro(projetadoMes)}.${notaPagamentosGrandes(ritmoRef)}`;
     let esperado: number | null = null;
     let limiteDiario: number | null = null;
     if (teto) {

@@ -6,7 +6,9 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { PALETA_CORES_CATEGORIA } from "@/lib/constants";
 import { chaveNome } from "@/lib/nome";
+import { hojeISO } from "@/lib/data";
 import { criarLancamentoManual } from "@/lib/lancamento-manual";
+import { fornecedoresDoCartao, listarCartoes, resolverCartao } from "@/lib/cartoes";
 
 /**
  * Chave do atalho do iPhone: o atalho não faz login com o Google, então manda
@@ -62,8 +64,11 @@ export async function usuarioDaChave(chave: string): Promise<string | null> {
 }
 
 /** Listas em texto, do jeito que o app Atalhos usa em "Escolher da lista". */
-export async function dadosParaAtalho() {
-  const fornecedores = await db.select().from(schema.fornecedores).all();
+export async function dadosParaAtalho(cartao?: string | null) {
+  const fornecedores = await fornecedoresDoCartao(
+    await db.select().from(schema.fornecedores).all(),
+    await resolverCartao(cartao)
+  );
   const categorias = await db.select().from(schema.categorias).all();
   const subcategorias = await db.select().from(schema.subcategorias).all();
   const transacoes = await db
@@ -96,7 +101,20 @@ export async function dadosParaAtalho() {
       .sort((a, b) => a.localeCompare(b));
   }
 
+  // Só quem tem 2+ cartões precisa escolher: cada um com a sua lista pronta.
+  const cartoes = await listarCartoes();
+  const opcoesPorCartao: Record<string, string[]> = {};
+  if (cartoes.length > 1) {
+    for (const c of cartoes) {
+      const doCartao = await fornecedoresDoCartao(ordenados, c.id);
+      opcoesPorCartao[c.nome] = [...doCartao.map((f) => f.nome), OUTRO];
+    }
+  }
+
   return {
+    cartoes: cartoes.length > 1 ? cartoes.map((c) => c.nome) : [],
+    quantosCartoes: cartoes.length,
+    opcoesPorCartao,
     // Pronto para "Escolher da lista": mais usados primeiro e "Outro…" no fim.
     opcoes: [...ordenados.map((f) => f.nome), OUTRO],
     fornecedores: ordenados.map((f) => f.nome),
@@ -185,6 +203,8 @@ export async function lancarPorNome(entrada: {
   categoria?: string | null;
   subcategoria?: string | null;
   data?: string | null;
+  cartao?: string | null;
+  parcelas?: number | null;
 }) {
   let categoriaNome = (entrada.categoria?.trim() || "").replace(/^(✓\s*|De sempre:\s*)/i, "");
   let subNome = entrada.subcategoria?.trim() || "";
@@ -234,13 +254,15 @@ export async function lancarPorNome(entrada: {
     }
   }
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeISO();
   const data = entrada.data && /^\d{4}-\d{2}-\d{2}$/.test(entrada.data) ? entrada.data : hoje;
 
   const criada = await criarLancamentoManual({
     data,
     valor: entrada.valor,
     fornecedorNome: entrada.fornecedor.trim(),
+    cartaoId: (await resolverCartao(entrada.cartao)) ?? undefined,
+    ...(entrada.parcelas ? { parcelas: entrada.parcelas } : {}),
     ...(categoriaId ? { categoriaId } : {}),
     ...(subcategoriaId ? { subcategoriaId } : {}),
   });

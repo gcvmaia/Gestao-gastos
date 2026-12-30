@@ -19,7 +19,9 @@ async function _GET(request: NextRequest) {
     return Number.isFinite(n) ? n : undefined;
   };
 
-  const transacoes = await db.select().from(schema.extratoTransacoes).all();
+  const cartaoId = params.get("cartaoId");
+  let transacoes = await db.select().from(schema.extratoTransacoes).all();
+  if (cartaoId) transacoes = transacoes.filter((t) => t.cartaoId === cartaoId);
   const resposta = calcularSerie(transacoes, {
     nivel,
     ano: numero("ano"),

@@ -25,6 +25,7 @@ export const viewport: Viewport = {
   themeColor: "#0F3D30",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -36,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full bg-background text-foreground">
         <TooltipProvider delay={200}>
           {children}
-          <Toaster richColors position="bottom-right" />
+          <Toaster richColors position="top-center" />
         </TooltipProvider>
       </body>
     </html>

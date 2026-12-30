@@ -84,7 +84,16 @@ async function patchHandler(
     return NextResponse.json({ erro: "Transação não encontrada" }, { status: 404 });
   }
 
-  if (body && typeof body === "object" && "aprovarRevisao" in body) {
+  if (body && typeof body === "object" && "cartaoId" in body) {
+    const parsed = z.object({ cartaoId: z.string().min(1).nullable() }).safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ erro: "Corpo inválido" }, { status: 400 });
+    }
+    await db.update(schema.extratoTransacoes)
+      .set({ cartaoId: parsed.data.cartaoId })
+      .where(eq(schema.extratoTransacoes.id, id))
+      .run();
+  } else if (body && typeof body === "object" && "aprovarRevisao" in body) {
     // ✓ na linha destacada: aceita como está. Com categoria, já confirma.
     if (!aprovarSchema.safeParse(body).success) {
       return NextResponse.json({ erro: "Corpo inválido" }, { status: 400 });

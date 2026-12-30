@@ -1,8 +1,12 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useCategorias } from "@/components/shared/CategoriasProvider";
-import { IndicatorLine } from "@/components/shared/IndicatorBar";
+import { useCartoes } from "@/components/shared/CartoesProvider";
+import { Button } from "@/components/ui/button";
+import { CartoesSecao } from "./CartoesSecao";
+import { SincronizarModal } from "./SincronizarModal";
 import type { FornecedorComVariacoes } from "@/lib/types";
 import { ArvoreCategorias } from "./ArvoreCategorias";
 import { CategoriaModal, type EstadoModalCategoria } from "./CategoriaModal";
@@ -17,6 +21,8 @@ export function CategorizacaoScreen() {
   const { categorias, subcategorias, recarregar } = useCategorias();
   const [fornecedores, setFornecedores] = useState<FornecedorComVariacoes[]>([]);
   const [busca, setBusca] = useState("");
+  const { cartoes, cartaoId } = useCartoes();
+  const [sincronizando, setSincronizando] = useState(false);
 
   const [modalCategoria, setModalCategoria] = useState<EstadoModalCategoria>(null);
   const [modalSubcategoria, setModalSubcategoria] = useState<EstadoModalSubcategoria>(null);
@@ -28,37 +34,37 @@ export function CategorizacaoScreen() {
     useState<FornecedorComVariacoes | null>(null);
 
   async function carregarFornecedores() {
-    const params = busca ? `?q=${encodeURIComponent(busca)}` : "";
-    const res = await fetch(`/api/fornecedores${params}`);
+    const params = new URLSearchParams();
+    if (busca) params.set("q", busca);
+    if (cartaoId) params.set("cartaoId", cartaoId);
+    const res = await fetch(`/api/fornecedores?${params}`);
     setFornecedores(await res.json());
   }
 
   useEffect(() => {
     carregarFornecedores();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busca]);
+  }, [busca, cartaoId]);
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">Categorização</h1>
-      <div className="mt-1">
-        <IndicatorLine
-          itens={[
-            { chave: "categorias", label: "categorias", valor: categorias.length },
-            { chave: "subcategorias", label: "subcategorias", valor: subcategorias.length },
-            { chave: "fornecedores", label: "fornecedores", valor: fornecedores.length },
-          ]}
-        />
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-bold">Categorização</h1>
+        <Button
+          size="icon"
+          aria-label="Novo fornecedor"
+          onClick={() => setModalFornecedor({ modo: "novo" })}
+        >
+          <Plus className="size-5" />
+        </Button>
       </div>
 
       <TabelaFornecedores
         fornecedores={fornecedores}
         busca={busca}
         onBuscaChange={setBusca}
-        onNovo={() => setModalFornecedor({ modo: "novo" })}
         onEditar={(f) => setModalFornecedor({ modo: "editar", fornecedor: f })}
-        onMesclar={setFornecedorParaMesclar}
-        onExcluir={setFornecedorParaExcluir}
+        onSincronizar={cartoes.length > 1 ? () => setSincronizando(true) : undefined}
       />
 
       <div className="mt-8">
@@ -81,6 +87,14 @@ export function CategorizacaoScreen() {
           }
         />
       </div>
+
+      <CartoesSecao onAlterado={carregarFornecedores} />
+
+      <SincronizarModal
+        aberto={sincronizando}
+        onClose={() => setSincronizando(false)}
+        onSalvo={carregarFornecedores}
+      />
 
       <CategoriaModal
         estado={modalCategoria}
@@ -105,6 +119,14 @@ export function CategorizacaoScreen() {
         estado={modalFornecedor}
         onClose={() => setModalFornecedor(null)}
         onSalvo={carregarFornecedores}
+        onMesclar={(f) => {
+          setModalFornecedor(null);
+          setFornecedorParaMesclar(f);
+        }}
+        onExcluir={(f) => {
+          setModalFornecedor(null);
+          setFornecedorParaExcluir(f);
+        }}
       />
       <MesclarFornecedoresModal
         principal={fornecedorParaMesclar}

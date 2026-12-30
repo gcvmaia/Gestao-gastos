@@ -77,3 +77,6 @@ export type PreviewImportacao = {
   mapeamentoNecessario: { cabecalhos: string[]; linhasAmostra: string[][] } | null;
   erro: string | null;
 };
+
+export type Cartao = typeof schema.cartoes.$inferSelect;
+export type Recorrencia = typeof schema.recorrencias.$inferSelect & { proxima: string | null };

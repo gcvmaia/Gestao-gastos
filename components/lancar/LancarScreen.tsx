@@ -1,18 +1,18 @@
 "use client";
 
+import { formatadorMoeda } from "@/lib/client/moeda";
 import { Check, Delete } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CategoriaBadge } from "@/components/shared/CategoriaBadge";
 import { useCategorias } from "@/components/shared/CategoriasProvider";
+import { useCartoes } from "@/components/shared/CartoesProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { FornecedorComCategorias } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type FornecedorLista = FornecedorComCategorias & { transacoesVinculadas?: number };
-
-const formatadorMoeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 function hojeISO() {
   const d = new Date();
@@ -52,10 +52,19 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
   const [subcategoriaId, setSubcategoriaId] = useState("");
   const [trocandoCategoria, setTrocandoCategoria] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [lancado, setLancado] = useState<{ valor: number; nome: string } | null>(null);
+  const [lancado, setLancado] = useState<{ valor: number; nome: string; detalhe: string } | null>(
+    null
+  );
+  const { cartoes, cartaoId: cartaoDaTela } = useCartoes();
+  const [cartaoEscolhido, setCartaoEscolhido] = useState("");
+  const cartaoId = cartaoEscolhido || cartaoDaTela;
+  const [modo, setModo] = useState<"avista" | "parcelado" | "fixo">("avista");
+  const [parcelas, setParcelas] = useState("2");
+  /** Gasto fixo: quantos meses. Vazio = para sempre. */
+  const [meses, setMeses] = useState("");
 
   useEffect(() => {
-    fetch("/api/fornecedores")
+    fetch(`/api/fornecedores${cartaoId ? `?cartaoId=${cartaoId}` : ""}`)
       .then((r) => r.json())
       .then((lista: FornecedorLista[]) =>
         setFornecedores(
@@ -67,7 +76,7 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
         )
       )
       .catch(() => setFornecedores([]));
-  }, []);
+  }, [cartaoId]);
 
   const visiveis = useMemo(() => {
     const alvo = busca.trim().toLowerCase();
@@ -85,7 +94,18 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
   const mostrarCategorias = escolhendoNovo || trocandoCategoria || (fornecedor && !categoria);
 
   const nomeFinal = escolhendoNovo ? novoNome.trim() : fornecedor?.nome ?? "";
-  const podeLancar = centavos > 0 && Boolean(nomeFinal) && !salvando;
+  const nParcelas = Number(parcelas);
+  const nMeses = meses ? Number(meses) : null;
+  const modoValido =
+    modo === "parcelado"
+      ? Number.isInteger(nParcelas) && nParcelas >= 2 && nParcelas <= 120
+      : modo !== "fixo" || nMeses === null || (Number.isInteger(nMeses) && nMeses >= 1);
+  const podeLancar =
+    centavos > 0 &&
+    Boolean(nomeFinal) &&
+    modoValido &&
+    (cartoes.length < 2 || Boolean(cartaoId)) &&
+    !salvando;
 
   function escolherFornecedor(f: FornecedorLista) {
     setFornecedorId(f.id);
@@ -119,6 +139,9 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
     setCategoriaId("");
     setSubcategoriaId("");
     setTrocandoCategoria(false);
+    setModo("avista");
+    setParcelas("2");
+    setMeses("");
     setLancado(null);
   }
 
@@ -134,10 +157,22 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
           valor: centavos / 100,
           ...(fornecedorId ? { fornecedorId } : { fornecedorNome: nomeFinal }),
           ...(categoriaId && subcategoriaId ? { categoriaId, subcategoriaId } : {}),
+          ...(cartaoId ? { cartaoId } : {}),
+          ...(modo === "parcelado" ? { parcelas: nParcelas } : {}),
+          ...(modo === "fixo" ? { fixo: { meses: nMeses } } : {}),
         }),
       });
       if (!res.ok) throw new Error();
-      setLancado({ valor: centavos / 100, nome: nomeFinal });
+      setLancado({
+        valor: centavos / 100,
+        nome: nomeFinal,
+        detalhe:
+          modo === "parcelado"
+            ? `, em ${nParcelas}x. Cada parcela entra no mês dela`
+            : modo === "fixo"
+              ? `, todo mês${nMeses ? ` por ${nMeses} meses` : ""}`
+              : "",
+      });
     } catch {
       toast.error("Não foi possível lançar. Confira a conexão e tente de novo.");
     } finally {
@@ -154,15 +189,15 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
         <div>
           <h1 className="text-2xl font-bold">Gasto lançado</h1>
           <p className="mt-1 text-base text-muted-foreground">
-            {formatadorMoeda.format(lancado.valor)} em {lancado.nome}. Quando você importar o
-            extrato, o app confere com o banco.
+            {formatadorMoeda.format(lancado.valor)} em {lancado.nome}
+            {lancado.detalhe}.
           </p>
         </div>
         <Button className="h-12 text-base" onClick={recomecar}>
           Lançar outro
         </Button>
         <Button variant="outline" className="h-12 text-base" onClick={onVerExtrato}>
-          Ver no Extrato
+          Ver no Início
         </Button>
       </div>
     );
@@ -194,8 +229,78 @@ export function LancarScreen({ onVerExtrato }: { onVerExtrato: () => void }) {
         )}
         aria-live="polite"
       >
-        {formatadorMoeda.format(centavos / 100)}
+        {(centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
       </div>
+
+      {cartoes.length > 1 ? (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Cartão">
+          {cartoes.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={chip(c.id === cartaoId)}
+              onClick={() => {
+                setCartaoEscolhido(c.id);
+                setFornecedorId(null);
+                setCategoriaId("");
+                setSubcategoriaId("");
+              }}
+            >
+              {c.nome}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            ["avista", "Uma vez"],
+            ["parcelado", "Parcelado"],
+            ["fixo", "Fixo todo mês"],
+          ] as const
+        ).map(([id, rotulo]) => (
+          <button key={id} type="button" className={chip(modo === id)} onClick={() => setModo(id)}>
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {modo === "parcelado" ? (
+        <label className="flex items-center gap-2 text-base">
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={2}
+            max={120}
+            value={parcelas}
+            onChange={(e) => setParcelas(e.target.value)}
+            className="h-10 w-20 text-base"
+          />
+          parcelas
+          {modoValido && centavos > 0 ? (
+            <span className="text-sm text-muted-foreground">
+              de {formatadorMoeda.format(Math.floor(centavos / nParcelas) / 100)} (valor acima é o
+              total)
+            </span>
+          ) : null}
+        </label>
+      ) : null}
+      {modo === "fixo" ? (
+        <label className="flex items-center gap-2 text-base">
+          Por
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            value={meses}
+            placeholder="∞"
+            onChange={(e) => setMeses(e.target.value)}
+            className="h-10 w-20 text-base"
+          />
+          meses
+          <span className="text-sm text-muted-foreground">(vazio = para sempre)</span>
+        </label>
+      ) : null}
 
       <section className="space-y-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Onde foi?</h2>

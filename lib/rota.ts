@@ -4,6 +4,7 @@ import { auth, emailPermitido, loginAtivo } from "@/lib/auth/config";
 import { abrirBanco, caminhoLocal, comBanco, type Banco } from "@/lib/db/client";
 import { bancoDoUsuario } from "@/lib/db/provisionar";
 import { usuarioDaChave } from "@/lib/atalho";
+import { lancarVencidas } from "@/lib/recorrencias";
 
 /**
  * Descobre o banco de quem está fazendo a requisição.
@@ -30,7 +31,10 @@ export function rota<R extends Request, A extends unknown[]>(
     if (!banco) {
       return NextResponse.json({ erro: "Faça login para continuar." }, { status: 401 });
     }
-    return comBanco(banco, () => handler(request, ...args));
+    return comBanco(banco, async () => {
+      await lancarVencidas();
+      return handler(request, ...args);
+    });
   };
 }
 
@@ -68,6 +72,9 @@ export function rotaAtalho<R extends Request, A extends unknown[]>(
         { status: 401 }
       );
     }
-    return comBanco(banco, () => handler(request, ...args));
+    return comBanco(banco, async () => {
+      await lancarVencidas();
+      return handler(request, ...args);
+    });
   };
 }

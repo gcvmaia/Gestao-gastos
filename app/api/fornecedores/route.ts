@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { chaveNome } from "@/lib/nome";
+import { fornecedoresDoCartao, ligarAoCartao } from "@/lib/cartoes";
 import { comDesfazer } from "@/lib/db/desfazer";
 import { rota } from "@/lib/rota";
 
@@ -43,7 +44,11 @@ async function _GET(request: NextRequest) {
     .groupBy(schema.extratoTransacoes.fornecedorId)
     .all();
 
-  const resultado = fornecedores.map((f) => ({
+  const ligacoes = await db.select().from(schema.fornecedorCartoes).all();
+  const visiveis = await fornecedoresDoCartao(fornecedores, request.nextUrl.searchParams.get("cartaoId"));
+
+  const resultado = visiveis.map((f) => ({
+    cartaoIds: ligacoes.filter((l) => l.fornecedorId === f.id).map((l) => l.cartaoId),
     ...f,
     categorias: ordenarPrincipalPrimeiro(
       pares.filter((p) => p.fornecedorId === f.id),
@@ -70,6 +75,7 @@ const criarSchema = z.object({
     )
     .optional(),
   variacoes: z.array(z.string().trim().min(1)).optional(),
+  cartaoId: z.string().min(1).optional(),
 });
 
 async function postHandler(request: Request) {
@@ -118,6 +124,7 @@ async function postHandler(request: Request) {
         .onConflictDoNothing()
         .run();
     }
+    if (parsed.data.cartaoId) await ligarAoCartao(fornecedor.id, parsed.data.cartaoId, tx);
     for (const textoBruto of parsed.data.variacoes ?? []) {
       await tx.insert(schema.fornecedorVariacoes)
         .values({ id: randomUUID(), fornecedorId: fornecedor.id, textoBruto })

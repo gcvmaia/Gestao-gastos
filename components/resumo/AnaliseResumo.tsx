@@ -1,5 +1,6 @@
 "use client";
 
+import { esconderValores, formatadorMoeda } from "@/lib/client/moeda";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { addMonths, addWeeks, endOfMonth, endOfWeek, format, startOfMonth, startOfWeek } from "date-fns";
 import { useState } from "react";
@@ -14,8 +15,7 @@ import type { Insights, MetaProgresso, StatusMeta } from "@/lib/resumo/insights"
 import { AnaliseDetalhada } from "./AnaliseDetalhada";
 import { classeSelect } from "./SeletorDiaMesAno";
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const dinheiro = (v: number) => brl.format(v);
+const dinheiro = (v: number) => formatadorMoeda.format(v);
 const pct = (n: number, casas = 0) => `${n.toFixed(casas).replace(".", ",")}%`;
 
 export type OpcaoMeta = { id: string; nome: string; subcategorias: { id: string; nome: string }[] };
@@ -151,7 +151,7 @@ export function AnaliseResumo({
           }
         />
         <Cartao
-          titulo="Gastos fixos"
+          titulo="Contas recorrentes"
           valor={recorrentes.itens.length ? `${dinheiro(recorrentes.totalMensal)}/mês` : "—"}
           sub={
             recorrentes.itens.length
@@ -247,7 +247,7 @@ function VisaoGeral({ analise, insights }: { analise: Analise; insights: Insight
         <div className="space-y-2">
           <p className="text-base leading-relaxed text-muted-foreground">
             <strong className="text-foreground">Projeção de gastos de {projecao.mesRotulo}:</strong>{" "}
-            {projecao.mensagem}
+            {esconderValores(projecao.mensagem)}
             {projecao.mediaAnteriores !== null
               ? ` Média dos ${projecao.mesesBase === 1 ? "mês anterior" : `${projecao.mesesBase} meses anteriores`}: ${dinheiro(projecao.mediaAnteriores)}.`
               : ""}
@@ -444,7 +444,7 @@ function SituacaoMetas({ insights, onVerMetas }: { insights: Insights; onVerMeta
   return (
     <div className={"rounded-xl border p-3 " + cor}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-base font-medium">{situacao.titulo}</p>
+        <p className="text-base font-medium">{esconderValores(situacao.titulo)}</p>
         <button
           type="button"
           onClick={onVerMetas}
@@ -459,7 +459,7 @@ function SituacaoMetas({ insights, onVerMetas }: { insights: Insights; onVerMeta
             <li key={m.id} className="flex flex-wrap items-baseline gap-x-2 text-base">
               <ChipStatus status={m.status} />
               <strong>{m.nome}</strong>
-              <span className="text-muted-foreground">{m.mensagem}</span>
+              <span className="text-muted-foreground">{esconderValores(m.mensagem)}</span>
             </li>
           ))}
           {emAndamento.length > 5 ? (
@@ -810,7 +810,7 @@ function AbaMetas({
                     {i.fase !== "futura"
                       ? `${i.tipo === "poupanca" ? "Guardado" : "Gasto"}: ${dinheiro(i.realizado)} (${pct(i.percentual)}). `
                       : ""}
-                    {i.mensagem}
+                    {esconderValores(i.mensagem)}
                   </p>
                 </li>
               ))}

@@ -4,6 +4,8 @@ import { z } from "zod";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { chaveNome } from "@/lib/nome";
+import { ligarAoCartao, resolverCartao } from "@/lib/cartoes";
+import { lancarVencidas } from "@/lib/recorrencias";
 
 /** Corpo aceito para lançar um gasto à mão (tela do app hoje; atalho do iPhone depois). */
 export const lancamentoSchema = z
@@ -15,6 +17,11 @@ export const lancamentoSchema = z
     fornecedorNome: z.string().trim().min(1).optional(),
     categoriaId: z.string().trim().min(1).optional(),
     subcategoriaId: z.string().trim().min(1).optional(),
+    cartaoId: z.string().trim().min(1).optional(),
+    /** Compra parcelada: `valor` é o total. */
+    parcelas: z.number().int().min(2).max(120).optional(),
+    /** Gasto fixo mensal: `valor` é o de cada mês; `meses` null = para sempre. */
+    fixo: z.object({ meses: z.number().int().min(1).max(600).nullable() }).optional(),
   })
   .refine((b) => b.fornecedorId || b.fornecedorNome, {
     message: "Informe o fornecedor.",
@@ -28,7 +35,8 @@ export type Lancamento = z.infer<typeof lancamentoSchema>;
  * Com categoria + subcategoria o lançamento já nasce confirmado.
  */
 export async function criarLancamentoManual(dados: Lancamento) {
-  return await db.transaction(async (tx) => {
+  const cartaoId = await resolverCartao(dados.cartaoId);
+  const criada = await db.transaction(async (tx) => {
     const todos = await tx.select().from(schema.fornecedores).all();
     let fornecedor = dados.fornecedorId
       ? todos.find((f) => f.id === dados.fornecedorId)
@@ -79,6 +87,35 @@ export async function criarLancamentoManual(dados: Lancamento) {
         .run();
     }
 
+    if (cartaoId) await ligarAoCartao(fornecedor.id, cartaoId, tx);
+
+    if (dados.parcelas || dados.fixo) {
+      const plano = {
+        id: randomUUID(),
+        tipo: dados.parcelas ? ("parcela" as const) : ("fixo" as const),
+        fornecedorId: fornecedor.id,
+        fornecedorNome: fornecedor.nome,
+        categoriaId,
+        subcategoriaId,
+        cartaoId,
+        valor: Math.round(dados.valor * 100) / 100,
+        meses: dados.parcelas ?? dados.fixo!.meses,
+        primeiraData: dados.data,
+        geradas: 0,
+        criadoEm: new Date().toISOString(),
+      };
+      await tx.insert(schema.recorrencias).values(plano).run();
+      return {
+        id: plano.id,
+        categoriaId,
+        subcategoriaId,
+        cartaoId,
+        valor: -plano.valor,
+        fornecedorId: fornecedor.id,
+        fornecedorNome: fornecedor.nome,
+      };
+    }
+
     const transacao = {
       id: randomUUID(),
       importacaoId: null,
@@ -91,8 +128,12 @@ export async function criarLancamentoManual(dados: Lancamento) {
       status: categoriaId && subcategoriaId ? ("confirmada" as const) : ("pendente" as const),
       origem: "manual" as const,
       lancadoEm: new Date().toISOString(),
+      cartaoId,
     };
     await tx.insert(schema.extratoTransacoes).values(transacao).run();
     return { ...transacao, fornecedorNome: fornecedor.nome };
   });
+  // Se a primeira parcela (ou o fixo) já venceu, entra no Extrato agora.
+  if (dados.parcelas || dados.fixo) await lancarVencidas();
+  return criada;
 }

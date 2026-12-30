@@ -19,12 +19,14 @@ async function _GET(request: NextRequest) {
   const categoriaIdsParam = params.get("categoriaIds");
   const subcategoriaIdsParam = params.get("subcategoriaIds");
   const importacaoId = params.get("importacaoId");
+  const cartaoId = params.get("cartaoId");
 
   const condicoes = [];
   if (periodoDe) condicoes.push(gte(schema.extratoTransacoes.data, periodoDe));
   if (periodoAte) condicoes.push(lte(schema.extratoTransacoes.data, periodoAte));
   if (importacaoId)
     condicoes.push(eq(schema.extratoTransacoes.importacaoId, importacaoId));
+  if (cartaoId) condicoes.push(eq(schema.extratoTransacoes.cartaoId, cartaoId));
   if (statusParam) {
     condicoes.push(
       inArray(
